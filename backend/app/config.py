@@ -2,18 +2,20 @@
 import os
 from pathlib import Path
 
-BASE_DIR = Path(__file__).resolve().parent.parent
+BASE_DIR = Path(__file__).resolve().parent.parent  # the backend folder
 
 # SQLite for local development; docker-compose sets a PostgreSQL URL.
 DATABASE_URL = os.getenv("DATABASE_URL", f"sqlite:///{BASE_DIR / 'sparkwatch.db'}")
 
+# Secret key that signs login tokens. Anyone who knows it can forge a token, so set a long random one in production.
 JWT_SECRET = os.getenv("JWT_SECRET", "dev-only-secret-change-me-in-production-0123456789")
-JWT_ALGORITHM = "HS256"
-JWT_EXPIRE_HOURS = int(os.getenv("JWT_EXPIRE_HOURS", "12"))
+JWT_ALGORITHM = "HS256"  # HMAC with SHA-256: the same secret signs and checks the token
+JWT_EXPIRE_HOURS = int(os.getenv("JWT_EXPIRE_HOURS", "12"))  # a token stops working this many hours after login
 
 # Built React app, served by FastAPI in production (see Dockerfile).
 FRONTEND_DIST = Path(os.getenv("FRONTEND_DIST", BASE_DIR.parent / "frontend" / "dist"))
 
+# Web addresses allowed to call the API from a browser (comma separated). 5173 is the Vite dev server.
 CORS_ORIGINS = [o for o in os.getenv("CORS_ORIGINS", "http://localhost:5173").split(",") if o]
 
 # Analysis tuning. Readings are hourly consumption (kWh or litres).
