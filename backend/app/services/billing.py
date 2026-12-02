@@ -1,0 +1,69 @@
+"""Slab-wise bill estimation.
+
+Each unit is billed separately (slabs apply per connection), then summed for a
+floor, building or campus. The default tariff is an EXAMPLE: replace the numbers
+with your electricity board's current slabs.
+"""
+from dataclasses import dataclass
+
+DEFAULT_ELECTRICITY_SLABS = [  # (units up to, rupees per kWh); None = everything above
+    (100, 5.50),
+    (300, 6.00),
+    (500, 6.50),
+    (None, 7.00),
+]
+DEFAULT_FIXED_CHARGE = 150.0        # rupees per connection per month
+DEFAULT_WATER_RATE_PER_KL = 22.0    # rupees per 1000 litres
+
+
+@dataclass
+class SlabLine:
+    label: str
+    units: float
+    rate: float
+    amount: float
+
+
+def slab_bill(kwh: float, slabs=DEFAULT_ELECTRICITY_SLABS, fixed: float = DEFAULT_FIXED_CHARGE):
+    """Energy charge for one connection, slab by slab. Returns (total, lines)."""
+    lines, remaining, lower = [], max(kwh, 0.0), 0.0
+    for upto, rate in slabs:
+        if remaining <= 0:
+            break
+        width = remaining if upto is None else min(remaining, upto - lower)
+        if width > 0:
+            label = f"{lower:.0f}+ kWh" if upto is None else f"{lower:.0f}-{upto:.0f} kWh"
+            lines.append(SlabLine(label, round(width, 2), rate, round(width * rate, 2)))
+            remaining -= width
+        if upto is not None:
+            lower = upto
+    energy = sum(line.amount for line in lines)
+    return round(energy + fixed, 2), lines
+
+
+def water_bill(litres: float, rate_per_kl: float = DEFAULT_WATER_RATE_PER_KL) -> float:
+    return round(max(litres, 0.0) / 1000 * rate_per_kl, 2)
+
+
+def estimate(unit_usage: dict[int, float], kind: str, slabs=None, fixed=None, water_rate=None) -> dict:
+    """Bill for a set of units. `unit_usage` maps unit id -> monthly usage (kWh or litres)."""
+    slabs = slabs or DEFAULT_ELECTRICITY_SLABS
+    fixed = DEFAULT_FIXED_CHARGE if fixed is None else fixed
+    water_rate = DEFAULT_WATER_RATE_PER_KL if water_rate is None else water_rate
+    if kind == "water":
+        total_litres = sum(unit_usage.values())
+        return {"total": water_bill(total_litres, water_rate), "usage": round(total_litres, 1),
+                "lines": [{"label": "Water", "units": round(total_litres / 1000, 2), "rate": water_rate,
+                           "amount": water_bill(total_litres, water_rate)}]}
+    total, merged = 0.0, {}
+    for usage in unit_usage.values():
+        bill, lines = slab_bill(usage, slabs, fixed)
+        total += bill
+        for line in lines:
+            m = merged.setdefault(line.label, {"label": line.label, "units": 0.0, "rate": line.rate, "amount": 0.0})
+            m["units"] = round(m["units"] + line.units, 2)
+            m["amount"] = round(m["amount"] + line.amount, 2)
+    fixed_total = round(fixed * len(unit_usage), 2)
+    lines = list(merged.values()) + [{"label": f"Fixed charge x {len(unit_usage)}", "units": len(unit_usage),
+                                      "rate": fixed, "amount": fixed_total}]
+    return {"total": round(total, 2), "usage": round(sum(unit_usage.values()), 1), "lines": lines}
