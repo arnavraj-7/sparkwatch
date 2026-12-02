@@ -22,6 +22,7 @@ from ..models import UNIT_OF
 
 @dataclass
 class Finding:
+    """One problem found in a reading: what kind, how serious, a message, and the expected value."""
     kind: str
     severity: str
     message: str
@@ -31,31 +32,38 @@ class Finding:
 
 @dataclass
 class MeterInfo:
+    """The few meter settings the checks need, copied from the database row."""
     kind: str                       # electricity | water
     threshold_hourly: float | None = None
     threshold_daily: float | None = None
 
 
 def _fmt(v: float) -> str:
+    """Format a number for messages: one decimal for small values, none for large ones."""
     return f"{v:,.1f}" if v < 100 else f"{v:,.0f}"
 
 
 def is_night(ts: datetime) -> bool:
+    """True if the timestamp falls in the night hours set in config (midnight to 5 AM)."""
     return ts.hour in config.NIGHT_HOURS
 
 
 def check_threshold(meter: MeterInfo, ts: datetime, value: float,
                     history: list[tuple[datetime, float]]) -> list[Finding]:
+    """Compare the reading with the hourly and daily limits an admin set on the meter.
+    Returns a list of findings (empty if no limit was crossed).
+    """
     unit = UNIT_OF[meter.kind]
     out = []
     if meter.threshold_hourly and value > meter.threshold_hourly:
         ratio = value / meter.threshold_hourly
         out.append(Finding(
-            "threshold", "high" if ratio >= 1.5 else "medium",
+            "threshold", "high" if ratio >= 1.5 else "medium",  # 50% or more over the limit counts as high
             f"Hourly usage {_fmt(value)} {unit} is above the {_fmt(meter.threshold_hourly)} {unit} limit",
             value, meter.threshold_hourly,
         ))
     if meter.threshold_daily:
+        # usage earlier today, before this reading
         before = sum(v for t, v in history if t.date() == ts.date() and t < ts)
         total = before + value
         # Alert once, on the reading that crosses the daily limit.
@@ -75,11 +83,13 @@ def check_spike(meter: MeterInfo, ts: datetime, value: float,
     (morning showers, evening lights) are not mistaken for spikes."""
     since = ts - timedelta(days=config.SPIKE_LOOKBACK_DAYS)
     same_hour = [v for t, v in history if t >= since and t.hour == ts.hour]
-    if len(same_hour) < 3:
+    if len(same_hour) < 3:  # too little history to judge what is normal
         return []
-    base = median(same_hour)
+    base = median(same_hour)  # median ignores one-off odd readings
+    # never divide by a tiny spread: use at least 15% of the baseline
     spread = max(float(np.std(same_hour)), 0.15 * base, 1e-6)
-    z = (value - base) / spread
+    z = (value - base) / spread  # z-score: how many spreads above normal this reading is
+    # must be both statistically unusual and a big jump in size
     if z < config.SPIKE_Z or value < config.SPIKE_MIN_RATIO * base:
         return []
     unit = UNIT_OF[meter.kind]
@@ -92,19 +102,23 @@ def check_spike(meter: MeterInfo, ts: datetime, value: float,
 
 
 def _night_values(ts: datetime, history: list[tuple[datetime, float]]) -> list[float]:
+    """Readings from the night hours of the last few days, used as the normal night level."""
     since = ts - timedelta(days=config.NIGHT_LOOKBACK_DAYS)
     return [v for t, v in history if t >= since and is_night(t)]
 
 
 def check_night(meter: MeterInfo, ts: datetime, value: float,
                 history: list[tuple[datetime, float]]) -> list[Finding]:
+    """Electricity only: flag a night reading that is several times the meter's normal night level.
+    Returns a list with at most one finding.
+    """
     if meter.kind != "electricity" or not is_night(ts):
         return []
     night = _night_values(ts, history)
-    if len(night) < 5:
+    if len(night) < 5:  # need a few nights of history first
         return []
     baseline = median(night)
-    if baseline <= 0 or value < config.NIGHT_RATIO * baseline:
+    if baseline <= 0 or value < config.NIGHT_RATIO * baseline:  # must be NIGHT_RATIO times the normal night level
         return []
     ratio = value / baseline
     return [Finding(
@@ -117,17 +131,22 @@ def check_night(meter: MeterInfo, ts: datetime, value: float,
 
 def check_leak(meter: MeterInfo, ts: datetime, value: float,
                history: list[tuple[datetime, float]]) -> list[Finding]:
+    """Water only: flag water that keeps flowing for several night hours in a row.
+    Returns a list with at most one finding.
+    """
     if meter.kind != "water" or not is_night(ts):
         return []
     since = ts - timedelta(hours=config.LEAK_HOURS - 1)
+    # the last LEAK_HOURS night readings, including this one
     recent = [v for t, v in history if t >= since and is_night(t)] + [value]
     if len(recent) < config.LEAK_HOURS:
         return []
     night = _night_values(ts, history)
     baseline = median(night) if len(night) >= 5 else 0.0
+    # flow must stay above a fixed minimum and above 3x the normal night level
     floor = max(config.LEAK_MIN_FLOW, 3 * baseline)
     lowest = min(recent)
-    if lowest < floor:
+    if lowest < floor:  # flow dropped at some point, so the tap was closed: not a leak
         return []
     return [Finding(
         "leak", "critical",

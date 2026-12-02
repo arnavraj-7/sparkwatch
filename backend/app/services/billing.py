@@ -18,6 +18,7 @@ DEFAULT_WATER_RATE_PER_KL = 22.0    # rupees per 1000 litres
 
 @dataclass
 class SlabLine:
+    """One row of a bill: a slab label, units billed in it, the rate and the amount."""
     label: str
     units: float
     rate: float
@@ -30,7 +31,7 @@ def slab_bill(kwh: float, slabs=DEFAULT_ELECTRICITY_SLABS, fixed: float = DEFAUL
     for upto, rate in slabs:
         if remaining <= 0:
             break
-        width = remaining if upto is None else min(remaining, upto - lower)
+        width = remaining if upto is None else min(remaining, upto - lower)  # units that fall inside this slab
         if width > 0:
             label = f"{lower:.0f}+ kWh" if upto is None else f"{lower:.0f}-{upto:.0f} kWh"
             lines.append(SlabLine(label, round(width, 2), rate, round(width * rate, 2)))
@@ -42,6 +43,7 @@ def slab_bill(kwh: float, slabs=DEFAULT_ELECTRICITY_SLABS, fixed: float = DEFAUL
 
 
 def water_bill(litres: float, rate_per_kl: float = DEFAULT_WATER_RATE_PER_KL) -> float:
+    """Water charge: litres converted to kilolitres (1000 L) times the rate. Returns rupees."""
     return round(max(litres, 0.0) / 1000 * rate_per_kl, 2)
 
 
@@ -50,11 +52,12 @@ def estimate(unit_usage: dict[int, float], kind: str, slabs=None, fixed=None, wa
     slabs = slabs or DEFAULT_ELECTRICITY_SLABS
     fixed = DEFAULT_FIXED_CHARGE if fixed is None else fixed
     water_rate = DEFAULT_WATER_RATE_PER_KL if water_rate is None else water_rate
-    if kind == "water":
+    if kind == "water":  # water has a flat rate, so all units are added up and billed once
         total_litres = sum(unit_usage.values())
         return {"total": water_bill(total_litres, water_rate), "usage": round(total_litres, 1),
                 "lines": [{"label": "Water", "units": round(total_litres / 1000, 2), "rate": water_rate,
                            "amount": water_bill(total_litres, water_rate)}]}
+    # Electricity: each unit (room) gets its own slab bill and fixed charge, then the lines are merged.
     total, merged = 0.0, {}
     for usage in unit_usage.values():
         bill, lines = slab_bill(usage, slabs, fixed)

@@ -19,6 +19,7 @@ from .profiles import sample
 
 
 def main() -> None:
+    """Sign in, load the meters, then send one simulated hour of readings per tick until stopped."""
     p = argparse.ArgumentParser(description="Spark Watch live meter simulator")
     p.add_argument("--api", default="http://127.0.0.1:8000")
     p.add_argument("--email", default="admin@sparkwatch.dev")
@@ -28,12 +29,12 @@ def main() -> None:
     p.add_argument("--seed", type=int, default=None)
     args = p.parse_args()
 
-    rng = random.Random(args.seed)
+    rng = random.Random(args.seed)  # with --seed the same numbers come out every run
     client = httpx.Client(base_url=args.api, timeout=30)
     r = client.post("/api/auth/login", json={"email": args.email, "password": args.password})
     if r.status_code != 200:
         sys.exit(f"Login failed ({r.status_code}): {r.text}")
-    client.headers["Authorization"] = f"Bearer {r.json()['token']}"
+    client.headers["Authorization"] = f"Bearer {r.json()['token']}"  # send the login token with every later request
 
     # Occupants per unit, to scale each meter's profile.
     occupants = {u["id"]: u["occupants"]
@@ -43,12 +44,14 @@ def main() -> None:
     if not meters:
         sys.exit("No meters found. Run the seed script first: python -m app.seed")
 
+    # carry on from the hour after the newest reading in the database, so there are no gaps or duplicates
     sim_ts = datetime.fromisoformat(client.get("/api/readings/latest-ts").json()["ts"]) + timedelta(hours=1)
     print(f"Simulating {len(meters)} meters from {sim_ts:%Y-%m-%d %H:%M}, one hour every {args.interval}s")
 
     done = 0
-    while not args.hours or done < args.hours:
+    while not args.hours or done < args.hours:  # --hours 0 means run forever
         started = time.monotonic()
+        # faults the admin has switched on from the Live page, grouped by meter id
         faults: dict[int, set[str]] = {}
         spike_ids = []
         for f in client.get("/api/sim/faults").json():
@@ -75,6 +78,7 @@ def main() -> None:
 
         sim_ts += timedelta(hours=1)
         done += 1
+        # wait out the rest of the interval, so each tick takes about the same real time
         time.sleep(max(0.0, args.interval - (time.monotonic() - started)))
 
 

@@ -23,23 +23,27 @@ WATER = [0.3, 0.25, 0.25, 0.25, 0.3, 1.5,                   # 00-05
 
 NIGHT_FAULT_KWH_PER_OCCUPANT = 0.2   # lights, ACs or a heater left running
 LEAK_LITRES_PER_HOUR = 45.0          # a running cistern / leaking pipe
-SPIKE_FACTOR = 6.0
+SPIKE_FACTOR = 6.0                   # a spike makes the reading six times its normal size
 
 
 def expected(kind: str, occupants: int, ts: datetime) -> float:
+    """Normal usage for a unit in the hour starting at `ts`, before any random noise or faults.
+    Returns kWh for electricity or litres for water.
+    """
     if kind == "electricity":
         per = ELECTRICITY[ts.hour]
-        if ts.weekday() >= 5 and 9 <= ts.hour <= 16:
+        if ts.weekday() >= 5 and 9 <= ts.hour <= 16:  # weekday() 5 and 6 are Saturday and Sunday
             per = ELECTRICITY_WEEKEND_DAY
     else:
-        per = WATER[ts.hour] * (1.15 if ts.weekday() >= 5 else 1.0)
-    return per * max(occupants, 1)
+        per = WATER[ts.hour] * (1.15 if ts.weekday() >= 5 else 1.0)  # 15% more water at weekends
+    return per * max(occupants, 1)  # treat an empty unit as one person so usage is never exactly zero
 
 
 def sample(kind: str, occupants: int, ts: datetime, rng: random.Random,
            faults: set[str] = frozenset(), drift: float = 1.0) -> float:
     """One hourly reading. `drift` lets the seed script show slow improvement over time."""
     base = expected(kind, occupants, ts) * drift
+    # random factor around 1.0; water varies more from hour to hour than electricity
     noise = rng.gauss(1.0, 0.12 if kind == "electricity" else 0.25)
     value = max(0.0, base * noise)
     if "night" in faults and kind == "electricity":

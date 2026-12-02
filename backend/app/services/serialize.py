@@ -4,6 +4,9 @@ from .impact import alert_impact
 
 
 def alert_dict(a: Alert) -> dict:
+    """Flatten an Alert with its meter, unit and building names into a JSON-ready dict.
+    Also adds the estimated cost (impact) so the UI can show it.
+    """
     meter = a.meter
     unit = meter.unit
     building = unit.floor.building

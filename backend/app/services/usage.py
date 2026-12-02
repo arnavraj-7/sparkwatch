@@ -20,29 +20,32 @@ def data_now(db: Session) -> datetime:
 
 
 def bucket(ts: datetime, granularity: str) -> datetime:
+    """Round a timestamp down to the start of its hour, day, week (Monday) or month."""
     if granularity == "hour":
         return ts.replace(minute=0, second=0, microsecond=0)
     day = datetime(ts.year, ts.month, ts.day)
     if granularity == "day":
         return day
     if granularity == "week":
-        return day - timedelta(days=day.weekday())
+        return day - timedelta(days=day.weekday())  # weekday() is 0 for Monday, so this goes back to Monday
     if granularity == "month":
         return datetime(ts.year, ts.month, 1)
     raise ValueError(granularity)
 
 
 def _next(b: datetime, granularity: str) -> datetime:
+    """Start of the bucket that follows `b` (next hour, day, week or month)."""
     if granularity == "hour":
         return b + timedelta(hours=1)
     if granularity == "day":
         return b + timedelta(days=1)
     if granularity == "week":
         return b + timedelta(weeks=1)
-    return datetime(b.year + (b.month == 12), b.month % 12 + 1, 1)
+    return datetime(b.year + (b.month == 12), b.month % 12 + 1, 1)  # December rolls over to January of the next year
 
 
 def total(db: Session, meter_ids: list[int], start: datetime, end: datetime) -> float:
+    """Sum of all readings of these meters from start (included) to end (excluded)."""
     if not meter_ids:
         return 0.0
     v = db.scalar(select(func.sum(Reading.value)).where(
@@ -51,10 +54,12 @@ def total(db: Session, meter_ids: list[int], start: datetime, end: datetime) -> 
 
 
 def totals_by_meter(db: Session, meter_ids: list[int], start: datetime, end: datetime) -> dict[int, float]:
+    """Total usage per meter between start and end. Returns {meter id: total}."""
     if not meter_ids:
         return {}
     rows = db.execute(
         select(Reading.meter_id, func.sum(Reading.value))
+        # SQL does the adding: one row per meter
         .where(Reading.meter_id.in_(meter_ids), Reading.ts >= start, Reading.ts < end)
         .group_by(Reading.meter_id)
     ).all()
@@ -73,7 +78,7 @@ def series(db: Session, meters: list[Meter], start: datetime, end: datetime, gra
         for ts, value in rows:
             sums[bucket(ts, granularity)] += value
     out = []
-    latest = data_now(db) + timedelta(hours=1)
+    latest = data_now(db) + timedelta(hours=1)  # end of the newest hour we have data for
     b = bucket(start, granularity)
     while b < end:
         nxt = _next(b, granularity)
@@ -103,12 +108,16 @@ def daily_totals(db: Session, meter_ids: list[int], start: date, end: date) -> l
 
 
 def pct_change(current: float, previous: float) -> float | None:
+    """Percent change from previous to current, e.g. 12.5 for +12.5%.
+    Returns None when there is no previous value to compare with.
+    """
     if previous <= 0:
         return None
     return round((current - previous) / previous * 100, 1)
 
 
 def alert_counts(db: Session, meter_ids: list[int], start: datetime, end: datetime) -> dict[int, int]:
+    """Number of alerts per meter raised between start and end. Returns {meter id: count}."""
     if not meter_ids:
         return {}
     rows = db.execute(
