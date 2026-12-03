@@ -1,0 +1,1667 @@
+{
+  "info": {
+    "name": "Spark Watch API",
+    "description": "Run 'Login' first; it stores the token for every other request.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base",
+      "value": "http://localhost:8000"
+    },
+    {
+      "key": "token",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Login",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base}}/api/auth/login",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Anyone may call this. Checks the email and password and returns a token plus the user.\nThe frontend sends the token in the Authorization header on every later request.",
+            "body": {
+              "mode": "raw",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              },
+              "raw": "{\"email\": \"admin@sparkwatch.dev\", \"password\": \"admin123\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.collectionVariables.set('token', pm.response.json().token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Me",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/api/auth/me",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "me"
+              ]
+            },
+            "description": "Any signed-in user. Returns the user the token belongs to (used when the app loads)."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Users",
+      "item": [
+        {
+          "name": "List Users",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/api/users",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "users"
+              ]
+            },
+            "description": "Admin only. Returns every user, sorted by role and then name."
+          }
+        },
+        {
+          "name": "Create User",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/api/users",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "users"
+              ]
+            },
+            "description": "Admin only. Creates a user with a hashed password and returns it.\nReturns 409 if the email is already taken."
+          }
+        },
+        {
+          "name": "Update User",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/api/users/{{user_id}}",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "{user_id}"
+              ]
+            },
+            "description": "Admin only. Changes only the fields that were sent; a new password is hashed first.\nAn admin cannot remove their own admin role, so they cannot lock themselves out."
+          }
+        },
+        {
+          "name": "Delete User",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/api/users/{{user_id}}",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "{user_id}"
+              ]
+            },
+            "description": "Admin only. Deletes a user. An admin cannot delete their own account."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Community",
+      "item": [
+        {
+          "name": "Community Tree",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/api/community",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "community"
+              ]
+            },
+            "description": "Full hierarchy. Managers and residents only get their own building."
+          }
+        },
+        {
+          "name": "List Buildings",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/api/buildings",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "buildings"
+              ]
+            },
+            "description": "Any signed-in user. Admins get every building, everyone else only their own."
+          }
+        },
+        {
+          "name": "Create Building",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/api/buildings",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "buildings"
+              ]
+            },
+            "description": "Admin only. Creates a building and returns it."
+          }
+        },
+        {
+          "name": "List Meters",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/api/meters",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "meters"
+              ]
+            },
+            "description": "Flat meter list with location names, for pickers and the readings page."
+          }
+        },
+        {
+          "name": "Create Meter",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/api/meters",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "meters"
+              ]
+            },
+            "description": "Admin only. Adds a meter to an existing unit (404 if the unit is missing)."
+          }
+        },
+        {
+          "name": "Update Building",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/api/buildings/{{building_id}}",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "buildings",
+                "{building_id}"
+              ]
+            },
+            "description": "Admin only. Replaces a building's details with the ones sent."
+          }
+        },
+        {
+          "name": "Delete Building",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/api/buildings/{{building_id}}",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "buildings",
+                "{building_id}"
+              ]
+            },
+            "description": "Admin only. Deletes a building and everything in it (floors, units, meters, readings)."
+          }
+        },
+        {
+          "name": "Create Floor",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/api/floors",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "floors"
+              ]
+            },
+            "description": "Admin only. Adds a floor to an existing building (404 if the building is missing)."
+          }
+        },
+        {
+          "name": "Update Floor",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/api/floors/{{floor_id}}",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "floors",
+                "{floor_id}"
+              ]
+            },
+            "description": "Admin only. Updates a floor; changing building_id moves it to another building."
+          }
+        },
+        {
+          "name": "Delete Floor",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/api/floors/{{floor_id}}",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "floors",
+                "{floor_id}"
+              ]
+            },
+            "description": "Admin only. Deletes a floor and the units and meters on it."
+          }
+        },
+        {
+          "name": "Create Unit",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/api/units",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "units"
+              ]
+            },
+            "description": "Admin only. Adds a unit to an existing floor (404 if the floor is missing)."
+          }
+        },
+        {
+          "name": "Update Unit",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/api/units/{{unit_id}}",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "units",
+                "{unit_id}"
+              ]
+            },
+            "description": "Admin only. Updates a unit; changing floor_id moves it to another floor."
+          }
+        },
+        {
+          "name": "Delete Unit",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/api/units/{{unit_id}}",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "units",
+                "{unit_id}"
+              ]
+            },
+            "description": "Admin only. Deletes a unit and its meters."
+          }
+        },
+        {
+          "name": "Update Meter",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/api/meters/{{meter_id}}",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "meters",
+                "{meter_id}"
+              ]
+            },
+            "description": "Admins can change anything; managers can tune meters in their own building."
+          }
+        },
+        {
+          "name": "Delete Meter",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/api/meters/{{meter_id}}",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "meters",
+                "{meter_id}"
+              ]
+            },
+            "description": "Admin only. Deletes a meter and its readings."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Readings",
+      "item": [
+        {
+          "name": "Add Reading",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/api/readings",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "readings"
+              ]
+            },
+            "description": "Staff only. Wardens are limited to their own building. Saves one reading from the form,\nruns the anomaly checks and returns any new alerts. 409 if that meter already has a reading at that time."
+          }
+        },
+        {
+          "name": "Recent Readings",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/api/readings",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "readings"
+              ]
+            },
+            "description": "Any signed-in user, for a meter they may see. Returns the latest readings, newest first.\nOnly admins may list readings without choosing a meter."
+          }
+        },
+        {
+          "name": "Add Batch",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/api/readings/batch",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "readings",
+                "batch"
+              ]
+            },
+            "description": "Staff only. Saves a list of readings in one call (the simulator uses this).\nDuplicates are skipped and counted instead of causing an error."
+          }
+        },
+        {
+          "name": "Upload Csv",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/api/readings/csv",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "readings",
+                "csv"
+              ]
+            },
+            "description": "Columns: meter_serial (or meter_id), timestamp, value. Bad rows are reported, good rows imported.\n\nWith dry_run=true nothing is saved; the response shows what would happen."
+          }
+        },
+        {
+          "name": "Csv Template",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/api/readings/template.csv",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "readings",
+                "template.csv"
+              ]
+            },
+            "description": "Staff only. Returns a small example CSV that uses a real meter serial,\nso users can see the expected format."
+          }
+        },
+        {
+          "name": "Latest Ts",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/api/readings/latest-ts",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "readings",
+                "latest-ts"
+              ]
+            },
+            "description": "Any signed-in user. Returns the time of the newest reading, which the app treats as \"now\"."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Usage",
+      "item": [
+        {
+          "name": "Usage Series",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/api/usage/series",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "usage",
+                "series"
+              ]
+            },
+            "description": "Any signed-in user, for a scope they may see. Returns usage points for a chart,\none per hour, day, week or month."
+          }
+        },
+        {
+          "name": "Summary",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/api/usage/summary",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "usage",
+                "summary"
+              ]
+            },
+            "description": "KPI tiles for the dashboard: today vs yesterday, last 7 days, month to date, open alerts."
+          }
+        },
+        {
+          "name": "Breakdown",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/api/usage/breakdown",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "usage",
+                "breakdown"
+              ]
+            },
+            "description": "Usage of each child: buildings of the campus, floors of a building, units of a floor."
+          }
+        },
+        {
+          "name": "Forecast",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/api/usage/forecast",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "usage",
+                "forecast"
+              ]
+            },
+            "description": "Any signed-in user, for a scope they may see. Predicts daily usage for the next 30 days\nfrom about 8 weeks of history and compares it with the last 30 days."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Alerts",
+      "item": [
+        {
+          "name": "List Alerts",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/api/alerts",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "alerts"
+              ]
+            },
+            "description": "Any signed-in user, limited to what they may see. Returns alerts, newest first,\nfiltered by status (\"active\" means not resolved), kind, severity, building and meter kind."
+          }
+        },
+        {
+          "name": "Alert Stats",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/api/alerts/stats",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "alerts",
+                "stats"
+              ]
+            },
+            "description": "Any signed-in user, limited to what they may see. Returns alert counts by status,\nand counts by kind for the alerts that are not resolved."
+          }
+        },
+        {
+          "name": "Update Alert",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/api/alerts/{{alert_id}}",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "alerts",
+                "{alert_id}"
+              ]
+            },
+            "description": "Staff only. Wardens are limited to their own building. Sets an alert's status and note,\nrecords who changed it and pushes the change to live dashboards. Returns the alert."
+          }
+        },
+        {
+          "name": "Alert Evidence",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/api/alerts/{{alert_id}}/evidence",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "alerts",
+                "{alert_id}",
+                "evidence"
+              ]
+            },
+            "description": "The readings around an alert next to what is usual for each hour, to show why it fired."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Targets",
+      "item": [
+        {
+          "name": "List Targets",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/api/targets",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "targets"
+              ]
+            },
+            "description": "Any signed-in user. Returns targets with their progress, newest first.\nNon-admins see their own building's targets and the campus-wide ones."
+          }
+        },
+        {
+          "name": "Create Target",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/api/targets",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "targets"
+              ]
+            },
+            "description": "Admin only. Creates a saving target and returns it with its progress.\nIf no baseline is given it is worked out from the 28 days of data before the start."
+          }
+        },
+        {
+          "name": "Delete Target",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/api/targets/{{target_id}}",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "targets",
+                "{target_id}"
+              ]
+            },
+            "description": "Admin only. Deletes a target."
+          }
+        },
+        {
+          "name": "Monthly Report",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/api/reports/monthly",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "reports",
+                "monthly"
+              ]
+            },
+            "description": "Staff only. Wardens see their own building. Returns the monthly report rows\nplus totals for electricity and water."
+          }
+        },
+        {
+          "name": "Monthly Report Csv",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/api/reports/monthly.csv",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "reports",
+                "monthly.csv"
+              ]
+            },
+            "description": "Staff only. Wardens see their own building. The same monthly report as a CSV download."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Insights",
+      "item": [
+        {
+          "name": "Tariff",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/api/insights/tariff",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "insights",
+                "tariff"
+              ]
+            },
+            "description": "Any signed-in user. Returns the default example tariff, used to fill in the form."
+          }
+        },
+        {
+          "name": "Estimate Bill",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/api/insights/bill",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "insights",
+                "bill"
+              ]
+            },
+            "description": "Any signed-in user, for a scope they may see. Works out the bill so far this month,\nprojects it to the whole month and shows the saving if usage fell by `reduction_pct`."
+          }
+        },
+        {
+          "name": "Carbon Footprint",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/api/insights/carbon",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "insights",
+                "carbon"
+              ]
+            },
+            "description": "Any signed-in user, for a scope they may see. Returns the CO2 from electricity\nover the last `days` days, compared with the period before."
+          }
+        },
+        {
+          "name": "Leaderboard",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/api/insights/leaderboard",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "insights",
+                "leaderboard"
+              ]
+            },
+            "description": "Rank groups by how much they cut usage per person versus the previous period."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Simulator",
+      "item": [
+        {
+          "name": "List Faults",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/api/sim/faults",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "sim",
+                "faults"
+              ]
+            },
+            "description": "Admin only. Returns the faults that are switched on. The simulator polls this list."
+          }
+        },
+        {
+          "name": "Add Fault",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/api/sim/faults",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "sim",
+                "faults"
+              ]
+            },
+            "description": "Admin only. Asks the simulator to start a fault (night use, spike or leak) on one meter.\nReturns the new fault, or 400 if the fault does not fit the meter kind."
+          }
+        },
+        {
+          "name": "Clear Fault",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/api/sim/faults/{{fault_id}}",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "sim",
+                "faults",
+                "{fault_id}"
+              ]
+            },
+            "description": "Admin only. Switches a fault off."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Issues",
+      "item": [
+        {
+          "name": "Report Issue",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/api/issues",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "issues"
+              ]
+            },
+            "description": "Any signed-in user. Residents always report for their own unit; wardens only in their\nbuilding. The report is checked against meter data, saved, pushed to live dashboards and returned."
+          }
+        },
+        {
+          "name": "List Issues",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/api/issues",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "issues"
+              ]
+            },
+            "description": "Any signed-in user. Residents see the issues they reported, wardens their building,\nadmins everything. Newest first, at most 300; status \"active\" means not resolved."
+          }
+        },
+        {
+          "name": "Update Issue",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/api/issues/{{issue_id}}",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "issues",
+                "{issue_id}"
+              ]
+            },
+            "description": "Staff only. Wardens are limited to their own building. Updates the status and reply,\npushes the change to live dashboards and returns the issue."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Coach",
+      "item": [
+        {
+          "name": "Coach Tips",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/api/coach/tips",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "coach",
+                "tips"
+              ]
+            },
+            "description": "Any signed-in user, for a scope they may see (default: their own unit, building or campus).\nReturns the Energy Coach tips for the last 7 days."
+          }
+        },
+        {
+          "name": "Status Map",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/api/status/map",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "status",
+                "map"
+              ]
+            },
+            "description": "Every unit with a traffic-light status: alerts first, then usage per person vs its hostel."
+          }
+        },
+        {
+          "name": "Meter Health",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/api/status/health",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "status",
+                "health"
+              ]
+            },
+            "description": "Meters that stopped reporting: no reading for 3+ hours before the latest data."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Notifications",
+      "item": [
+        {
+          "name": "My Settings",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/api/me/notify",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "me",
+                "notify"
+              ]
+            },
+            "description": "Staff only. Returns the caller's own alert settings."
+          }
+        },
+        {
+          "name": "Update My Settings",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/api/me/notify",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "me",
+                "notify"
+              ]
+            },
+            "description": "Staff only. Changes the caller's own alert settings and returns them.\nSMS cannot be switched on without a phone number."
+          }
+        },
+        {
+          "name": "Set Language",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/api/me/language",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "me",
+                "language"
+              ]
+            },
+            "description": "Any signed-in user. Saves the language picked in the app, so SMS and email alerts use it too."
+          }
+        },
+        {
+          "name": "Send Test",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/api/me/notify/test",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "me",
+                "notify",
+                "test"
+              ]
+            },
+            "description": "Staff only. Sends a test SMS or email to the caller and returns the outbox entry."
+          }
+        },
+        {
+          "name": "List Contacts",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/api/contacts",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "contacts"
+              ]
+            },
+            "description": "Staff only. Wardens see their own hostel's contacts and the campus-wide ones.\nReturns contacts sorted by trade and name, with optional filters."
+          }
+        },
+        {
+          "name": "Create Contact",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/api/contacts",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "contacts"
+              ]
+            },
+            "description": "Staff only. Adds a contact and returns it.\nA contact added by a warden always belongs to the warden's own hostel."
+          }
+        },
+        {
+          "name": "Update Contact",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/api/contacts/{{contact_id}}",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "contacts",
+                "{contact_id}"
+              ]
+            },
+            "description": "Staff only. Changes the fields that were sent and returns the contact.\nWardens may only edit their own hostel's contacts and cannot move them to another hostel."
+          }
+        },
+        {
+          "name": "Delete Contact",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/api/contacts/{{contact_id}}",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "contacts",
+                "{contact_id}"
+              ]
+            },
+            "description": "Staff only. Deletes a contact. Wardens may only delete their own hostel's contacts."
+          }
+        },
+        {
+          "name": "Message Contact",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/api/contacts/{{contact_id}}/message",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "contacts",
+                "{contact_id}",
+                "message"
+              ]
+            },
+            "description": "Send a contact an SMS or email, optionally about an alert (which is then marked acknowledged)."
+          }
+        },
+        {
+          "name": "Contacts For Alert",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/api/alerts/{{alert_id}}/contacts",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "alerts",
+                "{alert_id}",
+                "contacts"
+              ]
+            },
+            "description": "Who to send this alert to (right trade, same hostel first) and a ready-to-send message,\nwritten in `lang` (default: the caller's language; staff can switch it before sending)."
+          }
+        },
+        {
+          "name": "List Notifications",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/api/notifications",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "notifications"
+              ]
+            },
+            "description": "Staff only. Returns the outbox (sent messages), newest first,\noptionally only for one alert or one channel."
+          }
+        },
+        {
+          "name": "Provider Status",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/api/notify/status",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "notify",
+                "status"
+              ]
+            },
+            "description": "Staff only. Returns which SMS and email providers are set up and whether they really send."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Other",
+      "item": [
+        {
+          "name": "Health",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/api/health",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "health"
+              ]
+            },
+            "description": "Simple check that the server is running (used by Docker and uptime monitors)."
+          }
+        }
+      ]
+    }
+  ]
+}
