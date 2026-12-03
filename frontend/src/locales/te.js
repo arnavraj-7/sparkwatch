@@ -365,6 +365,7 @@ export default {
   "Sending…": "పంపుతోంది…",
   "Sent automatically for a new alert": "కొత్త అలర్ట్‌కు ఆటోమేటిక్‌గా పంపింది",
   "Sent by staff": "సిబ్బంది పంపారు",
+  "Could not send to {recipient}. The alert stays open.": "{recipient}కు పంపలేకపోయాం. అలర్ట్ తెరిచే ఉంటుంది.",
   "Sent to {recipient}.": "{recipient}కు పంపాం.",
   "Serial number": "సీరియల్ నంబర్",
   "Service contacts": "సర్వీస్ కాంటాక్ట్‌లు",

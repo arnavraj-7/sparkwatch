@@ -114,7 +114,13 @@ export default function DispatchPanel({ alert, onSent }) {
                 {contact && <a href={`tel:${contact.phone.replace(/\s/g, '')}`} className="flex items-center gap-1.5 text-xs text-dim hover:text-ink"><Icon name="phone" className="h-3.5 w-3.5" />{t('Call {phone}', { phone: contact.phone })}</a>}
                 {channel === 'sms' && <span className="ml-auto text-[11px] text-faint">{t('{chars} characters · {segments} SMS', { chars: message.length, segments })}</span>}
               </div>
-              {sent && (
+              {sent?.status === 'failed' && (
+                <p className="flex items-start gap-2 text-xs text-bad"><Icon name="x" className="mt-px h-3.5 w-3.5 flex-none" />
+                  <span>{t('Could not send to {recipient}. The alert stays open.', { recipient: sent.recipient })}
+                    {sent.error && <span className="mt-0.5 block break-all text-faint">{sent.error}</span>}</span>
+                </p>
+              )}
+              {sent && sent.status !== 'failed' && (
                 <p className="flex items-center gap-2 text-xs text-good"><Icon name="check" className="h-3.5 w-3.5" />
                   {sent.status === 'demo' ? t('Recorded for {recipient}. Demo mode: no real SMS was sent.', { recipient: sent.recipient }) : t('Sent to {recipient}.', { recipient: sent.recipient })}{' '}
                   {t('The alert is marked acknowledged.')}

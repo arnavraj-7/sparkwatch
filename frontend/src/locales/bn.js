@@ -365,6 +365,7 @@ export default {
   "Sending…": "পাঠানো হচ্ছে…",
   "Sent automatically for a new alert": "নতুন অ্যালার্টে নিজে থেকেই পাঠানো হয়েছে",
   "Sent by staff": "স্টাফ পাঠিয়েছেন",
+  "Could not send to {recipient}. The alert stays open.": "{recipient}-কে পাঠানো যায়নি। অ্যালার্টটি খোলা থাকবে।",
   "Sent to {recipient}.": "{recipient}-কে পাঠানো হয়েছে।",
   "Serial number": "সিরিয়াল নম্বর",
   "Service contacts": "সার্ভিস কনট্যাক্ট",

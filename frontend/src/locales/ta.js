@@ -365,6 +365,7 @@ export default {
   "Sending…": "அனுப்புகிறது…",
   "Sent automatically for a new alert": "புதிய அலர்ட்டுக்காகத் தானாக அனுப்பப்பட்டது",
   "Sent by staff": "ஊழியர் அனுப்பியது",
+  "Could not send to {recipient}. The alert stays open.": "{recipient}-க்கு அனுப்ப முடியவில்லை. அலர்ட் திறந்தே இருக்கும்.",
   "Sent to {recipient}.": "{recipient}-க்கு அனுப்பப்பட்டது.",
   "Serial number": "சீரியல் எண்",
   "Service contacts": "சர்வீஸ் தொடர்புகள்",
