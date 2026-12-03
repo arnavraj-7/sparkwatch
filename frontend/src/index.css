@@ -1,7 +1,10 @@
 @import "tailwindcss";
 
+/* Colour tokens. Tailwind turns each --color-x into classes like bg-x, text-x, border-x.
+   These are the dark values; html[data-theme='light'] below swaps them for the light theme. */
 @theme {
-  --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, "Nirmala UI", "Noto Sans", "Noto Sans Devanagari",
+    "Noto Sans Bengali", "Noto Sans Tamil", "Noto Sans Telugu", sans-serif;
   --font-mono: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
 
   --color-bg: #0c0e11;
@@ -12,7 +15,7 @@
   --color-dim: #8a93a2;
   --color-faint: #5b6372;
 
-  --color-spark: #f5a524;     /* electricity */
+  --color-spark: #f5a524;     /* electricity, links, the active page */
   --color-spark-soft: #3a2a0c;
   --color-water: #38bdf8;     /* water */
   --color-water-soft: #0b2a3a;
@@ -20,6 +23,44 @@
   --color-warn: #fbbf24;
   --color-bad: #f87171;
   --color-crit: #ef4444;
+
+  --color-accent: #f5a524;    /* filled primary buttons: same amber in both themes */
+  --color-on-accent: #1a1204;
+}
+
+:root {
+  color-scheme: dark;
+  --shadow-card: none;
+  --chart-cursor: rgba(255, 255, 255, 0.05);
+  --scroll-thumb: #2a303a;
+  --chart-spark: #f5a524;
+  --chart-water: #38bdf8;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --color-bg: #f4f5f7;
+  --color-panel: #ffffff;
+  --color-panel-2: #f0f2f5;
+  --color-edge: #dfe3e8;
+  --color-ink: #14171c;
+  --color-dim: #525b69;
+  --color-faint: #7b8492;
+
+  --color-spark: #b45309;
+  --color-spark-soft: #fdf0d8;
+  --color-water: #0277b5;
+  --color-water-soft: #e0f1fb;
+  --color-good: #047857;
+  --color-warn: #a16207;
+  --color-bad: #dc2626;
+  --color-crit: #b91c1c;
+
+  --shadow-card: 0 1px 2px rgba(16, 24, 40, 0.05), 0 1px 3px rgba(16, 24, 40, 0.04);
+  --chart-cursor: rgba(20, 23, 28, 0.05);
+  --scroll-thumb: #c9ced6;
+  --chart-spark: #e08a0b;
+  --chart-water: #0ea5e9;
 }
 
 html, body, #root { height: 100%; }
@@ -32,17 +73,54 @@ body {
 }
 .num { font-variant-numeric: tabular-nums; }
 
+/* Smooth colour change while the theme is being switched (not on first load). */
+.theme-fade, .theme-fade * { transition: background-color .2s ease, border-color .2s ease, color .2s ease !important; }
+
 /* High-contrast / large-text accessibility mode, toggled from the sidebar. */
 .hc { --color-dim: #c3c9d3; --color-faint: #9aa3b2; --color-edge: #4a5262; }
+.hc[data-theme='light'] { --color-dim: #333a45; --color-faint: #4d5563; --color-edge: #9ea6b2; }
 .hc body, .hc #root { font-size: 17px; }
 
 ::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-thumb { background: #2a303a; border-radius: 6px; }
+::-webkit-scrollbar-thumb { background: var(--scroll-thumb); border-radius: 6px; }
 ::-webkit-scrollbar-track { background: transparent; }
-
-input, select, textarea { color-scheme: dark; }
 
 @keyframes pulse-dot { 0%, 100% { opacity: 1 } 50% { opacity: .35 } }
 .pulse { animation: pulse-dot 1.6s ease-in-out infinite; }
 @keyframes slide-in { from { transform: translateY(8px); opacity: 0 } to { transform: none; opacity: 1 } }
 .slide-in { animation: slide-in .25s ease-out; }
+
+/* ---- Motion: pages rise in, cards follow one after another, loading shimmers ---- */
+@keyframes fade-up { from { opacity: 0; transform: translateY(12px) } to { opacity: 1; transform: none } }
+.page-in { animation: fade-up .35s cubic-bezier(.2, .7, .2, 1) both; }
+.page-in .grid > *, .page-in > .space-y-5 > * { animation: fade-up .45s cubic-bezier(.2, .7, .2, 1) both; }
+.page-in .grid > :nth-child(2) { animation-delay: .04s } .page-in .grid > :nth-child(3) { animation-delay: .08s }
+.page-in .grid > :nth-child(4) { animation-delay: .12s } .page-in .grid > :nth-child(n+5) { animation-delay: .16s }
+.lift { transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease; }
+.lift:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--color-spark) 35%, var(--color-edge)); }
+
+@keyframes shimmer { from { background-position: -200% 0 } to { background-position: 200% 0 } }
+.skeleton { border-radius: 8px; background: linear-gradient(90deg, var(--color-panel-2) 25%, color-mix(in srgb, var(--color-panel-2) 55%, var(--color-edge)) 50%, var(--color-panel-2) 75%);
+  background-size: 200% 100%; animation: shimmer 1.4s linear infinite; }
+
+/* Landing page */
+@keyframes drift { 0%, 100% { transform: translate(0, 0) scale(1) } 50% { transform: translate(4%, -6%) scale(1.08) } }
+.blob { position: absolute; border-radius: 9999px; filter: blur(70px); animation: drift 14s ease-in-out infinite; pointer-events: none; }
+@keyframes float { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(-8px) } }
+.float { animation: float 6s ease-in-out infinite; }
+@keyframes toast-in { 0% { opacity: 0; transform: translateY(10px) scale(.98) } 12%, 88% { opacity: 1; transform: none } 100% { opacity: 0; transform: translateY(-6px) } }
+.toast-cycle { animation: toast-in 4s ease-in-out both; }
+@keyframes ping { 75%, 100% { transform: scale(2.2); opacity: 0 } }
+.ping { animation: ping 1.6s cubic-bezier(0, 0, .2, 1) infinite; }
+.reveal { opacity: 0; transform: translateY(18px); transition: opacity .6s ease, transform .6s cubic-bezier(.2, .7, .2, 1); }
+.reveal.shown { opacity: 1; transform: none; }
+.grid-bg { background-image: linear-gradient(var(--color-edge) 1px, transparent 1px), linear-gradient(90deg, var(--color-edge) 1px, transparent 1px);
+  background-size: 44px 44px; mask-image: radial-gradient(ellipse at 50% 0%, black 30%, transparent 75%); }
+.text-glow { background: linear-gradient(100deg, var(--color-spark), color-mix(in srgb, var(--color-spark) 45%, var(--color-water)) 55%, var(--color-water));
+  -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+/* People who ask their device for less motion get none of it. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  .reveal { opacity: 1; transform: none; }
+}
