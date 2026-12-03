@@ -1,19 +1,21 @@
 // Small fetch wrapper: adds the token, parses JSON and turns API errors into readable messages.
+import { t } from './i18n'
+
 const TOKEN_KEY = 'sparkwatch.token'
 
 export const getToken = () => localStorage.getItem(TOKEN_KEY)
-export const setToken = (t) => (t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY))
+export const setToken = (token) => (token ? localStorage.setItem(TOKEN_KEY, token) : localStorage.removeItem(TOKEN_KEY))
 
 let onUnauthorized = () => {}
 export const setUnauthorizedHandler = (fn) => { onUnauthorized = fn }
 
 function errorMessage(body, status) {
-  if (!body) return `Request failed (${status})`
+  if (!body) return t('Request failed ({status})', { status })
   if (typeof body.detail === 'string') return body.detail
   if (Array.isArray(body.detail)) {
     return body.detail.map((d) => `${(d.loc || []).slice(1).join('.') || 'value'}: ${d.msg}`).join('; ')
   }
-  return `Request failed (${status})`
+  return t('Request failed ({status})', { status })
 }
 
 export async function api(path, { method = 'GET', body, form, raw } = {}) {
@@ -29,7 +31,7 @@ export async function api(path, { method = 'GET', body, form, raw } = {}) {
   const res = await fetch(path, { method, headers, body: payload })
   if (res.status === 401 && token) onUnauthorized()
   if (raw) {
-    if (!res.ok) throw new Error(`Request failed (${res.status})`)
+    if (!res.ok) throw new Error(t('Request failed ({status})', { status: res.status }))
     return res
   }
   if (res.status === 204) return null

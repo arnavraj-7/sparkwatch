@@ -5,14 +5,17 @@ import { Button, Card, Empty, ErrorNote, Icon, KindToggle, PageHeader, Select, S
 import { api, qs } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { ALERT_KIND, KIND, num, qty, time } from '../lib/format'
+import { locale, mark, useT } from '../lib/i18n'
 import { useLive, useLiveEvents } from '../lib/live'
 import { useApi } from '../lib/useApi'
 
 const LINE_COLORS = ['#f5a524', '#38bdf8', '#a78bfa', '#34d399', '#f472b6']
 const WINDOW = 36 // hours shown
+const FAULT = { night: mark('night'), leak: mark('leak'), spike: mark('spike') }
 
 export default function Live() {
   const { isAdmin } = useAuth()
+  const { t } = useT()
   const { connected } = useLive()
   const { data: tree } = useCommunity()
   const [kind, setKind] = useState('electricity')
@@ -71,23 +74,23 @@ export default function Live() {
   const meta = KIND[kind]
   return (
     <div>
-      <PageHeader title="Live" subtitle="Readings arrive every simulated hour. Alerts appear the moment the analysis flags them.">
+      <PageHeader title={t('Live')} subtitle={t('Readings arrive every simulated hour. Alerts appear the moment the analysis flags them.')}>
         <span className={`flex items-center gap-2 rounded-lg border border-edge px-3 py-1.5 text-xs ${connected ? 'text-good' : 'text-faint'}`}>
           <span className={`h-2 w-2 rounded-full ${connected ? 'pulse bg-good' : 'bg-faint'}`} />
-          {connected ? 'Connected' : 'Offline'}
+          {connected ? t('Connected') : t('Offline')}
         </span>
         <KindToggle value={kind} onChange={setKind} />
       </PageHeader>
 
       <div className="grid gap-4 lg:grid-cols-3">
-        <Card className="lg:col-span-2" title={`${meta.label} per building`} subtitle={`Last ${WINDOW} hours, updating live`}>
+        <Card className="lg:col-span-2" title={t('{kind} per building', { kind: meta.label })} subtitle={t('Last {n} hours, updating live', { n: WINDOW })}>
           <div className="h-80">
             <ResponsiveContainer>
               <LineChart data={rows} margin={{ left: -6, right: 6, top: 8 }}>
-                <CartesianGrid stroke="#252a33" vertical={false} />
+                <CartesianGrid stroke="var(--color-edge)" vertical={false} />
                 <XAxis dataKey="t" tickFormatter={time} {...axis} minTickGap={30} />
                 <YAxis {...axis} width={56} tickFormatter={(v) => num(v)} />
-                <Tooltip {...chartTooltip} labelFormatter={(t) => new Date(t).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}
+                <Tooltip {...chartTooltip} labelFormatter={(d) => new Date(d).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' })}
                   formatter={(v, n) => [qty(v, meta.unit), n]} />
                 <Legend wrapperStyle={{ fontSize: 12 }} />
                 {buildings.map((b, i) => (
@@ -98,16 +101,16 @@ export default function Live() {
           </div>
         </Card>
 
-        <Card title="Event stream" pad={false}>
+        <Card title={t('Event stream')} pad={false}>
           <ul className="max-h-80 divide-y divide-edge overflow-y-auto text-xs">
-            {!feed.length && <li><Empty title="Waiting for data">Start the simulator: <code className="text-dim">python -m simulator.run</code></Empty></li>}
+            {!feed.length && <li><Empty title={t('Waiting for data')}>{t('Start the simulator:')} <code className="text-dim">python -m simulator.run</code></Empty></li>}
             {feed.map((e) => (
               <li key={e.id} className="slide-in px-4 py-2.5">
                 {e.type === 'tick' && (
                   <div className="flex items-center gap-2 text-dim">
                     <span className="h-1.5 w-1.5 rounded-full bg-good" />
                     <span className="num">{time(e.ts)}</span>
-                    <span>{e.n} readings</span>
+                    <span>{e.n === 1 ? t('1 reading') : t('{n} readings', { n: e.n })}</span>
                     <span className="num ml-auto">{qty(e.kwh, 'kWh')}</span>
                   </div>
                 )}
@@ -123,7 +126,7 @@ export default function Live() {
                 )}
                 {e.type === 'issue' && (
                   <div className="text-dim">
-                    <span className="font-medium text-water">New report</span> · {e.issue.building_name} · {e.issue.unit_name}
+                    <span className="font-medium text-water">{t('New report')}</span> · {e.issue.building_name} · {e.issue.unit_name}
                   </div>
                 )}
               </li>
@@ -138,13 +141,14 @@ export default function Live() {
 }
 
 function DemoControls({ tree }) {
+  const { t, tr } = useT()
   const faults = useApi('/api/sim/faults')
   const [meterId, setMeterId] = useState('')
   const [error, setError] = useState(null)
   const meters = useMemo(() => {
     const out = []
     for (const b of tree) for (const f of b.floors) for (const u of f.units) for (const m of u.meters) {
-      out.push({ ...m, label: `${b.name} · ${f.name} · ${u.name} · ${m.kind}` })
+      out.push({ ...m, place: `${b.name} · ${f.name} · ${u.name}` })
     }
     return out
   }, [tree])
@@ -160,29 +164,29 @@ function DemoControls({ tree }) {
   const clear = async (id) => { await api(`/api/sim/faults/${id}`, { method: 'DELETE' }); faults.reload() }
 
   return (
-    <Card className="mt-4" title="Demo controls" subtitle="Ask the running simulator to misbehave, then watch the alerts arrive. Admin only.">
+    <Card className="mt-4" title={t('Demo controls')} subtitle={t('Ask the running simulator to misbehave, then watch the alerts arrive. Admin only.')}>
       <div className="flex flex-wrap items-end gap-2">
         <div className="min-w-72 flex-1">
-          <Select value={meterId} onChange={(e) => setMeterId(e.target.value)} aria-label="Meter">
-            <option value="">Choose a meter…</option>
-            {meters.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
+          <Select value={meterId} onChange={(e) => setMeterId(e.target.value)} aria-label={t('Meter')}>
+            <option value="">{t('Choose a meter…')}</option>
+            {meters.map((m) => <option key={m.id} value={m.id}>{`${m.place} · ${KIND[m.kind]?.label ?? m.kind}`}</option>)}
           </Select>
         </div>
-        <Button disabled={meter?.kind !== 'electricity'} onClick={() => inject('night')}><Icon name="bulb" className="h-4 w-4 text-warn" />Lights left on</Button>
-        <Button disabled={meter?.kind !== 'water'} onClick={() => inject('leak')}><Icon name="droplet" className="h-4 w-4 text-water" />Water leak</Button>
-        <Button disabled={!meter} onClick={() => inject('spike')}><Icon name="zap" className="h-4 w-4 text-spark" />One-hour spike</Button>
+        <Button disabled={meter?.kind !== 'electricity'} onClick={() => inject('night')}><Icon name="bulb" className="h-4 w-4 text-warn" />{t('Lights left on')}</Button>
+        <Button disabled={meter?.kind !== 'water'} onClick={() => inject('leak')}><Icon name="droplet" className="h-4 w-4 text-water" />{t('Water leak')}</Button>
+        <Button disabled={!meter} onClick={() => inject('spike')}><Icon name="zap" className="h-4 w-4 text-spark" />{t('One-hour spike')}</Button>
       </div>
-      <ErrorNote error={error} />
+      <ErrorNote error={tr(error)} />
       {faults.data?.length ? (
         <ul className="mt-3 flex flex-wrap gap-2">
           {faults.data.map((f) => (
             <li key={f.id} className="flex items-center gap-2 rounded-lg border border-warn/40 bg-warn/10 px-2.5 py-1 text-xs text-warn">
-              {f.kind} on {f.meter_serial}
-              <button onClick={() => clear(f.id)} className="text-ink/70 hover:text-ink" aria-label="Stop fault"><Icon name="x" className="h-3.5 w-3.5" /></button>
+              {t('{fault} on {meter}', { fault: FAULT[f.kind] ? t(FAULT[f.kind]) : f.kind, meter: f.meter_serial })}
+              <button onClick={() => clear(f.id)} className="text-ink/70 hover:text-ink" aria-label={t('Stop fault')}><Icon name="x" className="h-3.5 w-3.5" /></button>
             </li>
           ))}
         </ul>
-      ) : <p className="mt-3 text-xs text-faint">No faults running. A night fault shows up after midnight in simulated time; a leak after 4 night hours.</p>}
+      ) : <p className="mt-3 text-xs text-faint">{t('No faults running. A night fault shows up after midnight in simulated time; a leak after 4 night hours.')}</p>}
     </Card>
   )
 }

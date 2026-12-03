@@ -1,8 +1,9 @@
 // Hour-of-day × day heatmap: night-time waste and leaks show up as bright bands at the top.
 import { useMemo, useState } from 'react'
 import { qty } from '../lib/format'
+import { locale } from '../lib/i18n'
 
-export default function Heatmap({ points, unit, color = '#f5a524' }) {
+export default function Heatmap({ points, unit, color = 'var(--chart-spark)' }) {
   const [hover, setHover] = useState(null)
   const { days, grid, max } = useMemo(() => {
     const byDay = new Map()
@@ -32,7 +33,7 @@ export default function Heatmap({ points, unit, color = '#f5a524' }) {
                 <div
                   key={h}
                   className="h-[10px] rounded-[2px]"
-                  style={{ background: v === null ? '#14171c' : color, opacity: v === null ? 1 : 0.08 + 0.92 * (v / max) }}
+                  style={{ background: v === null ? 'var(--color-panel)' : color, opacity: v === null ? 1 : 0.08 + 0.92 * (v / max) }}
                   onMouseEnter={() => setHover({ date: d.date, h, v })}
                 />
               ))}
@@ -44,7 +45,7 @@ export default function Heatmap({ points, unit, color = '#f5a524' }) {
       <div className="mt-2 h-4 text-xs text-dim">
         {hover && hover.v !== null && (
           <>
-            {hover.date.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })},{' '}
+            {hover.date.toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short' })},{' '}
             {String(hover.h).padStart(2, '0')}:00 → <span className="num text-ink">{qty(hover.v, unit)}</span>
           </>
         )}

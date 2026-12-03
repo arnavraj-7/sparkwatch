@@ -2,6 +2,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { getToken } from './api'
 import { useAuth } from './auth'
+import { tr } from './i18n'
 
 const LiveContext = createContext(null)
 const MAX_TOASTS = 4
@@ -87,7 +88,7 @@ function notify(alert, sound) {
   if (!['critical', 'high'].includes(alert.severity)) return
   if (sound) beep(alert.severity === 'critical' ? 880 : 660)
   if ('Notification' in window && Notification.permission === 'granted' && document.hidden) {
-    new Notification(`Spark Watch: ${alert.building_name}`, { body: alert.message, icon: '/spark.svg' })
+    new Notification(`Spark Watch: ${alert.building_name}`, { body: tr(alert.message), icon: '/spark.svg' })
   }
 }
 
