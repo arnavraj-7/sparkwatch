@@ -2,6 +2,7 @@
 import { Children, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { KIND, SEVERITY } from '../lib/format'
+import { useT } from '../lib/i18n'
 
 // Line icons (24px grid, drawn with the text colour). Used instead of emoji everywhere.
 const ICONS = {
@@ -39,6 +40,12 @@ const ICONS = {
   pencil: <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />,
   trash: <><path d="M3 6h18" /><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" /><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" /></>,
   clock: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>,
+  sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" /></>,
+  moon: <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />,
+  monitor: <><rect x="2" y="3" width="20" height="14" rx="2" /><path d="M8 21h8M12 17v4" /></>,
+  globe: <><circle cx="12" cy="12" r="10" /><path d="M2 12h20" /><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" /></>,
+  contrast: <><circle cx="12" cy="12" r="9" /><path d="M12 3v18" /><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" /></>,
+  logout: <><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><path d="m16 17 5-5-5-5" /><path d="M21 12H9" /></>,
 }
 
 export function Icon({ name, className = 'h-4 w-4', strokeWidth = 1.75 }) {
@@ -51,7 +58,7 @@ export function Icon({ name, className = 'h-4 w-4', strokeWidth = 1.75 }) {
 
 export function Card({ title, subtitle, action, children, className = '', pad = true }) {
   return (
-    <section className={`rounded-xl border border-edge bg-panel ${className}`}>
+    <section className={`rounded-xl border border-edge bg-panel shadow-[var(--shadow-card)] ${className}`}>
       {(title || action) && (
         <header className="flex items-start justify-between gap-3 border-b border-edge px-4 py-3">
           <div>
@@ -79,7 +86,7 @@ export function PageHeader({ title, subtitle, children }) {
 }
 
 const BUTTON = {
-  primary: 'bg-spark text-[#1a1204] hover:brightness-110 font-semibold',
+  primary: 'bg-accent text-on-accent hover:brightness-110 font-semibold shadow-sm',
   secondary: 'bg-panel-2 text-ink border border-edge hover:border-faint',
   ghost: 'text-dim hover:text-ink hover:bg-panel-2',
   danger: 'bg-bad/15 text-bad border border-bad/40 hover:bg-bad/25',
@@ -89,7 +96,7 @@ export function Button({ variant = 'secondary', size = 'md', className = '', ...
   const sz = size === 'sm' ? 'px-2.5 py-1 text-xs' : 'px-3.5 py-2 text-sm'
   return (
     <button
-      className={`inline-flex items-center justify-center gap-1.5 rounded-lg transition disabled:cursor-not-allowed disabled:opacity-50 ${sz} ${BUTTON[variant]} ${className}`}
+      className={`inline-flex items-center justify-center gap-1.5 rounded-lg transition active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-50 ${sz} ${BUTTON[variant]} ${className}`}
       {...props}
     />
   )
@@ -112,6 +119,7 @@ export const Textarea = (props) => <textarea className={INPUT} rows={3} {...prop
 // A custom dropdown with the same API as <select>: pass <option> children, get onChange({ target: { value } }).
 // The list opens in a portal so it is never clipped by cards or dialogs; long lists get a search box.
 export function Select({ children, value, onChange, disabled, required, name, className = '', 'aria-label': ariaLabel }) {
+  const { t } = useT()
   const options = Children.toArray(children)
     .filter((c) => c?.type === 'option')
     .map((c) => ({ value: String(c.props.value ?? c.props.children), label: c.props.children, disabled: c.props.disabled }))
@@ -182,7 +190,7 @@ export function Select({ children, value, onChange, disabled, required, name, cl
         aria-label={ariaLabel}
         className={`${INPUT} flex items-center gap-2 text-left ${open ? 'border-spark' : ''}`}
       >
-        <span className={`min-w-0 flex-1 truncate ${current && current.value !== '' ? '' : 'text-faint'}`}>{current ? current.label : 'Choose…'}</span>
+        <span className={`min-w-0 flex-1 truncate ${current && current.value !== '' ? '' : 'text-faint'}`}>{current ? current.label : t('Choose…')}</span>
         <svg viewBox="0 0 20 20" className={`h-4 w-4 flex-none text-dim transition-transform ${open ? 'rotate-180' : ''}`} fill="currentColor" aria-hidden="true">
           <path d="M5.2 7.2a.75.75 0 0 1 1.06 0L10 10.94l3.74-3.74a.75.75 0 1 1 1.06 1.06l-4.27 4.27a.75.75 0 0 1-1.06 0L5.2 8.26a.75.75 0 0 1 0-1.06Z" />
         </svg>
@@ -199,8 +207,8 @@ export function Select({ children, value, onChange, disabled, required, name, cl
           className="z-[60] overflow-hidden rounded-lg border border-edge bg-panel-2 shadow-2xl shadow-black/50">
           {searchable && (
             <div className="border-b border-edge p-1.5">
-              <input autoFocus value={query} onChange={(e) => { setQuery(e.target.value); setActive(0) }} placeholder="Type to search…"
-                aria-label="Search options" className="w-full rounded-md border border-edge bg-panel px-2.5 py-1.5 text-sm text-ink placeholder:text-faint focus:border-spark focus:outline-none" />
+              <input autoFocus value={query} onChange={(e) => { setQuery(e.target.value); setActive(0) }} placeholder={t('Type to search…')}
+                aria-label={t('Search options')} className="w-full rounded-md border border-edge bg-panel px-2.5 py-1.5 text-sm text-ink placeholder:text-faint focus:border-spark focus:outline-none" />
             </div>
           )}
           <ul role="listbox" aria-label={ariaLabel} className="overflow-y-auto p-1" style={{ maxHeight: pos.max }}>
@@ -215,7 +223,7 @@ export function Select({ children, value, onChange, disabled, required, name, cl
                 </li>
               )
             })}
-            {!shown.length && <li className="px-2.5 py-3 text-center text-sm text-faint">No match for “{query}”</li>}
+            {!shown.length && <li className="px-2.5 py-3 text-center text-sm text-faint">{t('No match for “{query}”', { query })}</li>}
           </ul>
         </div>,
         document.body,
@@ -278,12 +286,42 @@ export const SeverityBadge = ({ severity }) => (
   <Badge className={SEVERITY[severity]?.cls}>{SEVERITY[severity]?.label || severity}</Badge>
 )
 
+const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+
+/** Counts a number up from its previous value (or 0) in about 0.7 s. Text like "783 kWh" or "₹1,204"
+    keeps its prefix, suffix and decimals; anything without a number is shown as it is. */
+export function CountUp({ value, duration = 700 }) {
+  const text = value === null || value === undefined ? '' : String(value)
+  const m = /^(\D*?)(-?[\d,]*\.?\d+)(.*)$/s.exec(text)
+  const target = m ? parseFloat(m[2].replace(/,/g, '')) : null
+  const decimals = m && m[2].includes('.') ? m[2].split('.')[1].length : 0
+  const [shown, setShown] = useState(target)
+  const from = useRef(0)
+  useEffect(() => {
+    if (target === null || reducedMotion()) { setShown(target); return undefined }
+    const start = performance.now(), a = from.current
+    let raf
+    const tick = (now) => {
+      const k = Math.min(1, (now - start) / duration)
+      const eased = 1 - (1 - k) ** 3
+      setShown(a + (target - a) * eased)
+      if (k < 1) raf = requestAnimationFrame(tick)
+      else from.current = target
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [target, duration])
+  if (!m) return text
+  const n = Number(shown ?? target).toLocaleString('en-IN', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })
+  return `${m[1]}${n}${m[3]}`
+}
+
 export function Stat({ label, value, sub, accent, trend }) {
   return (
-    <div className="rounded-xl border border-edge bg-panel p-4">
+    <div className="lift rounded-xl border border-edge bg-panel p-4 shadow-[var(--shadow-card)]">
       <div className="text-xs font-medium text-dim">{label}</div>
       <div className="num mt-1.5 text-2xl font-semibold tracking-tight" style={accent ? { color: accent } : undefined}>
-        {value}
+        {typeof value === 'string' || typeof value === 'number' ? <CountUp value={value} /> : value}
       </div>
       {(sub || trend) && (
         <div className="mt-1 flex items-center gap-2 text-xs text-dim">
@@ -308,7 +346,9 @@ export function Trend({ value, invert = false }) {
   )
 }
 
-export function Empty({ title = 'Nothing here yet', children }) {
+export function Empty({ title, children }) {
+  const { t } = useT()
+  title = title ?? t('Nothing here yet')
   return (
     <div className="flex flex-col items-center justify-center px-4 py-10 text-center">
       <div className="text-sm font-medium text-dim">{title}</div>
@@ -317,8 +357,16 @@ export function Empty({ title = 'Nothing here yet', children }) {
   )
 }
 
-export function Loading({ label = 'Loading…' }) {
-  return <div className="px-4 py-10 text-center text-sm text-faint">{label}</div>
+export function Loading({ label }) {
+  const { t } = useT()
+  label = label ?? t('Loading…')
+  return (
+    <div className="space-y-3 px-4 py-6" role="status" aria-label={label}>
+      <div className="skeleton h-4 w-1/3" />
+      <div className="skeleton h-24 w-full" />
+      <div className="skeleton h-4 w-2/3" />
+    </div>
+  )
 }
 
 export function ErrorNote({ error }) {
@@ -327,6 +375,7 @@ export function ErrorNote({ error }) {
 }
 
 export function Modal({ open, title, onClose, children, wide }) {
+  const { t } = useT()
   useEffect(() => {
     if (!open) return undefined
     const onKey = (e) => e.key === 'Escape' && onClose()
@@ -345,7 +394,7 @@ export function Modal({ open, title, onClose, children, wide }) {
       >
         <header className="flex items-center justify-between border-b border-edge px-4 py-3">
           <h2 className="text-sm font-semibold">{title}</h2>
-          <button onClick={onClose} className="rounded p-1 text-dim hover:text-ink" aria-label="Close"><Icon name="x" /></button>
+          <button onClick={onClose} className="rounded p-1 text-dim hover:text-ink" aria-label={t('Close')}><Icon name="x" /></button>
         </header>
         <div className="p-4">{children}</div>
       </div>
@@ -354,22 +403,25 @@ export function Modal({ open, title, onClose, children, wide }) {
 }
 
 export function ProgressBar({ value, max, marker, color = 'var(--color-spark)' }) {
-  const pctVal = max ? Math.min(100, (value / max) * 100) : 0
+  const { t } = useT()
+  const target = max ? Math.min(100, (value / max) * 100) : 0
+  const [pctVal, setPctVal] = useState(0) // starts empty and fills, so bars visibly grow when a page opens
+  useEffect(() => { const id = requestAnimationFrame(() => setPctVal(target)); return () => cancelAnimationFrame(id) }, [target])
   const markerPct = marker && max ? Math.min(100, (marker / max) * 100) : null
   return (
     <div className="relative h-2.5 w-full overflow-hidden rounded-full bg-panel-2">
-      <div className="h-full rounded-full transition-all" style={{ width: `${pctVal}%`, background: color }} />
+      <div className="h-full rounded-full transition-all duration-700 ease-out" style={{ width: `${pctVal}%`, background: color }} />
       {markerPct !== null && (
-        <div className="absolute top-0 h-full w-0.5 bg-ink/70" style={{ left: `${markerPct}%` }} title="Where usage should be by now" />
+        <div className="absolute top-0 h-full w-0.5 bg-ink/70" style={{ left: `${markerPct}%` }} title={t('Where usage should be by now')} />
       )}
     </div>
   )
 }
 
 export const chartTooltip = {
-  contentStyle: { background: '#1a1e25', border: '1px solid #252a33', borderRadius: 8, fontSize: 12 },
-  labelStyle: { color: '#8a93a2' },
-  itemStyle: { color: '#e9ebee' },
-  cursor: { fill: 'rgba(255,255,255,0.04)' },
+  contentStyle: { background: 'var(--color-panel-2)', border: '1px solid var(--color-edge)', borderRadius: 8, fontSize: 12, color: 'var(--color-ink)' },
+  labelStyle: { color: 'var(--color-dim)' },
+  itemStyle: { color: 'var(--color-ink)' },
+  cursor: { fill: 'var(--chart-cursor)' },
 }
-export const axis = { stroke: '#5b6372', fontSize: 11, tickLine: false, axisLine: false }
+export const axis = { stroke: 'var(--color-faint)', fontSize: 11, tickLine: false, axisLine: false }
