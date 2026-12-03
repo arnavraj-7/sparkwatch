@@ -95,4 +95,8 @@ export const SERVER_TEMPLATES = [
   'Wrong email or password',
   'You cannot delete yourself',
   'You cannot remove your own admin role',
+  // AI routes (routers/ai.py)
+  'Too many AI requests. Try again in a few minutes.',
+  'The AI assistant is switched off on this server. Ask the admin to set AI_PROVIDER.',
+  'The assistant could not answer just now. Please try again.',
 ]
