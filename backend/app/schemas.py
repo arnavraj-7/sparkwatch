@@ -30,6 +30,7 @@ class UserOut(ORM):
     role: Role
     building_id: int | None
     unit_id: int | None
+    language: str = "en"
 
 
 class TokenOut(BaseModel):

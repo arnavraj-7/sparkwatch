@@ -36,6 +36,13 @@ class User(Base):
     building_id: Mapped[int | None] = mapped_column(ForeignKey("buildings.id", ondelete="SET NULL"))
     unit_id: Mapped[int | None] = mapped_column(ForeignKey("units.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+    # How this person wants to hear about alerts (in-app toasts are always on).
+    phone: Mapped[str | None] = mapped_column(String(20), default=None)
+    notify_sms: Mapped[bool] = mapped_column(Boolean, default=False)
+    notify_email: Mapped[bool] = mapped_column(Boolean, default=False)
+    notify_min_severity: Mapped[str] = mapped_column(String(10), default="high")
+    # Language picked in the app (en, hi, bn, mr, ta, te); SMS and email alerts are written in it.
+    language: Mapped[str] = mapped_column(String(5), default="en")
 
 
 class Building(Base):
@@ -169,3 +176,47 @@ class Issue(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
     unit: Mapped[Unit] = relationship()
     reporter: Mapped[User | None] = relationship()
+
+
+# ---- notifications and service contacts ----------------------------------
+
+CONTACT_TRADES = ("plumber", "electrician", "caretaker", "housekeeping", "other")
+CHANNELS = ("sms", "email")
+
+
+class Contact(Base):
+    """A person who fixes things: plumber, electrician, caretaker...
+
+    building_id None means they cover the whole campus.
+    """
+    __tablename__ = "contacts"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(120))
+    trade: Mapped[str] = mapped_column(String(20), index=True)
+    phone: Mapped[str] = mapped_column(String(20))
+    email: Mapped[str | None] = mapped_column(String(200), default=None)
+    building_id: Mapped[int | None] = mapped_column(ForeignKey("buildings.id", ondelete="SET NULL"), index=True)
+    shift: Mapped[str] = mapped_column(String(60), default="")       # e.g. "9 am - 6 pm"
+    notes: Mapped[str] = mapped_column(Text, default="")
+    available: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+    building: Mapped[Building | None] = relationship()
+
+
+class Notification(Base):
+    """One message sent (or attempted) by SMS or email: the outbox and its history."""
+    __tablename__ = "notifications"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    channel: Mapped[str] = mapped_column(String(10))                  # sms | email
+    to: Mapped[str] = mapped_column(String(200))
+    recipient: Mapped[str] = mapped_column(String(160), default="")    # "Ramesh Yadav (plumber)"
+    message: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(12))                    # sent | demo | failed
+    provider: Mapped[str] = mapped_column(String(20), default="")
+    error: Mapped[str] = mapped_column(Text, default="")
+    alert_id: Mapped[int | None] = mapped_column(ForeignKey("alerts.id", ondelete="SET NULL"), index=True)
+    contact_id: Mapped[int | None] = mapped_column(ForeignKey("contacts.id", ondelete="SET NULL"))
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))      # recipient user
+    sent_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))      # None = automatic
+    building_id: Mapped[int | None] = mapped_column(ForeignKey("buildings.id", ondelete="SET NULL"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now, index=True)
