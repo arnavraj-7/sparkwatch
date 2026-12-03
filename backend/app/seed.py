@@ -4,6 +4,7 @@
     python -m app.seed --reset    # wipe and recreate
 """
 import argparse
+import os
 import random
 from datetime import date, datetime, timedelta
 
@@ -36,6 +37,10 @@ USERS = [  # (name, email, password, role, hostel code). Demo logins only.
 ]
 
 # Sample numbers only (90000 xxxxx). Replace them before switching on a real SMS provider.
+# For a live demo, set DEMO_PHONE: the admin, the Aravali warden and the Aravali plumber and
+# electrician then use that number instead, so alerts and "send to technician" reach a real phone.
+DEMO_PHONE_USERS = {"admin@sparkwatch.dev", "manager@sparkwatch.dev"}
+DEMO_PHONE_CONTACTS = {"Ramesh Yadav", "Suresh Kumar"}
 ALERT_SETTINGS = {  # email: (phone, sms, email, lowest severity that reaches them, language of their messages)
     "admin@sparkwatch.dev": ("90000 00001", True, True, "critical", "en"),
     "manager@sparkwatch.dev": ("90000 00002", True, False, "high", "en"),
@@ -200,15 +205,22 @@ def run(reset: bool = False, seed: int = 7, quiet: bool = False) -> None:
                  response="Plumber booked for tomorrow morning."))
 
     # Alert channels for staff, the service-contact directory, and a few messages in the outbox.
+    demo_phone = os.getenv("DEMO_PHONE", "").strip()
     for email, (phone, sms, mail, level, lang) in ALERT_SETTINGS.items():
         u = db.scalar(select(User).where(User.email == email))
         u.phone, u.notify_sms, u.notify_email, u.notify_min_severity, u.language = phone, sms, mail, level, lang
+        if demo_phone and email in DEMO_PHONE_USERS:
+            u.phone = demo_phone
     for i, (name, trade, code, shift, notes) in enumerate(CONTACTS):
         # sample phone numbers 90000 10000, 90000 10001, ...; only the estate supervisor (trade "other") gets an email
-        db.add(Contact(name=name, trade=trade, phone=f"90000 1{i:04d}", shift=shift, notes=notes,
+        phone = demo_phone if demo_phone and name in DEMO_PHONE_CONTACTS else f"90000 1{i:04d}"
+        db.add(Contact(name=name, trade=trade, phone=phone, shift=shift, notes=notes,
                        email=f"{name.split()[0].lower()}@example.com" if trade == "other" else None,
                        building_id=by_code[code].id if code else None))
     db.flush()
+    # The sample outbox messages are only recorded, never really sent, so a restart does not text anyone.
+    real_provider = os.environ.get("SMS_PROVIDER")
+    os.environ["SMS_PROVIDER"] = "demo"
     if spike_alert:
         # one automatic alert message to staff and one SMS the warden sent to the hostel electrician
         notify.notify_alert(db, spike_alert)
@@ -218,6 +230,10 @@ def run(reset: bool = False, seed: int = 7, quiet: bool = False) -> None:
         notify.deliver(db, "sms", electrician.phone, notify.alert_text(spike_alert, for_contact=True, lang="hi"),
                        recipient=f"{electrician.name} (electrician)", alert_id=spike_alert.id,
                        contact_id=electrician.id, sent_by=warden.id, building_id=electrician.building_id)
+    if real_provider is None:
+        os.environ.pop("SMS_PROVIDER", None)
+    else:
+        os.environ["SMS_PROVIDER"] = real_provider
     db.commit()
 
     open_alerts = db.scalar(select(Alert.id).where(Alert.status == "open").limit(1))
