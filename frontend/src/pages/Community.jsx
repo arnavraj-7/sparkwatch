@@ -4,22 +4,33 @@ import { Badge, Button, Card, Empty, ErrorNote, Field, Input, Loading, Modal, Pa
 import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { KIND } from '../lib/format'
+import { mark, useT } from '../lib/i18n'
 import { useApi } from '../lib/useApi'
 
 const FORMS = {
-  building: { title: 'Building', fields: [['name', 'Name'], ['code', 'Short code'], ['description', 'Description']], path: 'buildings' },
-  floor: { title: 'Floor', fields: [['number', 'Floor number', 'number'], ['name', 'Name']], path: 'floors' },
-  unit: { title: 'Unit', fields: [['name', 'Name'], ['wing', 'Wing'], ['occupants', 'Occupants', 'number']], path: 'units' },
+  building: {
+    newTitle: mark('New building'), editTitle: mark('Edit building'),
+    fields: [['name', mark('Name')], ['code', mark('Short code')], ['description', mark('Description')]], path: 'buildings',
+  },
+  floor: {
+    newTitle: mark('New floor'), editTitle: mark('Edit floor'),
+    fields: [['number', mark('Floor number'), 'number'], ['name', mark('Name')]], path: 'floors',
+  },
+  unit: {
+    newTitle: mark('New unit'), editTitle: mark('Edit unit'),
+    fields: [['name', mark('Name')], ['wing', mark('Wing')], ['occupants', mark('Occupants'), 'number']], path: 'units',
+  },
   meter: {
-    title: 'Meter',
-    fields: [['serial', 'Serial number'], ['kind', 'Type', 'kind'], ['threshold_hourly', 'Hourly limit', 'number'],
-      ['threshold_daily', 'Daily limit', 'number'], ['active', 'Active', 'bool']],
+    newTitle: mark('New meter'), editTitle: mark('Edit meter'),
+    fields: [['serial', mark('Serial number')], ['kind', mark('Type'), 'kind'], ['threshold_hourly', mark('Hourly limit'), 'number'],
+      ['threshold_daily', mark('Daily limit'), 'number'], ['active', mark('Active'), 'bool']],
     path: 'meters',
   },
 }
 
 export default function Community() {
   const { isAdmin } = useAuth()
+  const { t } = useT()
   const tree = useApi('/api/community')
   const [search, setSearch] = useState('')
   const [edit, setEdit] = useState(null) // { type, parent, record }
@@ -38,19 +49,19 @@ export default function Community() {
   }, [tree.data, search])
 
   const stats = useMemo(() => {
-    const t = { buildings: 0, floors: 0, units: 0, meters: 0, occupants: 0 }
+    const s = { buildings: 0, floors: 0, units: 0, meters: 0, occupants: 0 }
     for (const b of tree.data || []) {
-      t.buildings += 1
+      s.buildings += 1
       for (const f of b.floors) {
-        t.floors += 1
-        for (const u of f.units) { t.units += 1; t.meters += u.meters.length; t.occupants += u.occupants }
+        s.floors += 1
+        for (const u of f.units) { s.units += 1; s.meters += u.meters.length; s.occupants += u.occupants }
       }
     }
-    return t
+    return s
   }, [tree.data])
 
   const remove = async (type, id, label) => {
-    if (!confirm(`Delete ${label}? Everything inside it, including readings, is deleted too.`)) return
+    if (!confirm(t('Delete {name}? Everything inside it, including readings, is deleted too.', { name: label }))) return
     await api(`/api/${FORMS[type].path}/${id}`, { method: 'DELETE' })
     tree.reload()
   }
@@ -58,14 +69,14 @@ export default function Community() {
   return (
     <div>
       <PageHeader
-        title="Buildings & meters"
-        subtitle={`${stats.buildings} buildings · ${stats.floors} floors · ${stats.units} units · ${stats.meters} meters · ${stats.occupants} residents`}
+        title={t('Buildings & meters')}
+        subtitle={t('{buildings} buildings · {floors} floors · {units} units · {meters} meters · {occupants} residents', stats)}
       >
-        <div className="w-60"><Input placeholder="Search name, wing or serial…" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
-        {isAdmin && <Button variant="primary" onClick={() => setEdit({ type: 'building' })}>+ Building</Button>}
+        <div className="w-60"><Input placeholder={t('Search name, wing or serial…')} value={search} onChange={(e) => setSearch(e.target.value)} /></div>
+        {isAdmin && <Button variant="primary" onClick={() => setEdit({ type: 'building' })}>{t('+ Building')}</Button>}
       </PageHeader>
 
-      {tree.loading && !tree.data ? <Loading /> : !filtered?.length ? <Empty title="No matches" /> : (
+      {tree.loading && !tree.data ? <Loading /> : !filtered?.length ? <Empty title={t('No matches')} /> : (
         <div className="space-y-4">
           {filtered.map((b) => (
             <Card
@@ -74,9 +85,9 @@ export default function Community() {
               subtitle={b.description}
               action={isAdmin && (
                 <div className="flex gap-1">
-                  <Button size="sm" variant="ghost" onClick={() => setEdit({ type: 'floor', parent: b.id })}>+ Floor</Button>
-                  <Button size="sm" variant="ghost" onClick={() => setEdit({ type: 'building', record: b })}>Edit</Button>
-                  <Button size="sm" variant="ghost" onClick={() => remove('building', b.id, b.name)}>Delete</Button>
+                  <Button size="sm" variant="ghost" onClick={() => setEdit({ type: 'floor', parent: b.id })}>{t('+ Floor')}</Button>
+                  <Button size="sm" variant="ghost" onClick={() => setEdit({ type: 'building', record: b })}>{t('Edit')}</Button>
+                  <Button size="sm" variant="ghost" onClick={() => remove('building', b.id, b.name)}>{t('Delete')}</Button>
                 </div>
               )}
             >
@@ -87,9 +98,9 @@ export default function Community() {
                       <h3 className="text-xs font-semibold uppercase tracking-wide text-dim">{f.name}</h3>
                       {isAdmin && (
                         <div className="ml-auto flex gap-1">
-                          <Button size="sm" variant="ghost" onClick={() => setEdit({ type: 'unit', parent: f.id })}>+ Unit</Button>
-                          <Button size="sm" variant="ghost" onClick={() => setEdit({ type: 'floor', parent: b.id, record: f })}>Edit</Button>
-                          <Button size="sm" variant="ghost" onClick={() => remove('floor', f.id, f.name)}>Delete</Button>
+                          <Button size="sm" variant="ghost" onClick={() => setEdit({ type: 'unit', parent: f.id })}>{t('+ Unit')}</Button>
+                          <Button size="sm" variant="ghost" onClick={() => setEdit({ type: 'floor', parent: b.id, record: f })}>{t('Edit')}</Button>
+                          <Button size="sm" variant="ghost" onClick={() => remove('floor', f.id, f.name)}>{t('Delete')}</Button>
                         </div>
                       )}
                     </div>
@@ -98,11 +109,11 @@ export default function Community() {
                         <div key={u.id} className="rounded-lg border border-edge bg-panel-2 p-3">
                           <div className="flex items-center gap-2">
                             <span className="text-sm font-medium">{u.name}</span>
-                            <span className="text-xs text-faint">{u.occupants} residents</span>
+                            <span className="text-xs text-faint">{u.occupants === 1 ? t('1 resident') : t('{n} residents', { n: u.occupants })}</span>
                             {isAdmin && (
                               <div className="ml-auto flex gap-1">
-                                <Button size="sm" variant="ghost" onClick={() => setEdit({ type: 'meter', parent: u.id })}>+ Meter</Button>
-                                <Button size="sm" variant="ghost" onClick={() => setEdit({ type: 'unit', parent: f.id, record: u })}>Edit</Button>
+                                <Button size="sm" variant="ghost" onClick={() => setEdit({ type: 'meter', parent: u.id })}>{t('+ Meter')}</Button>
+                                <Button size="sm" variant="ghost" onClick={() => setEdit({ type: 'unit', parent: f.id, record: u })}>{t('Edit')}</Button>
                               </div>
                             )}
                           </div>
@@ -111,21 +122,21 @@ export default function Community() {
                               <li key={m.id} className="flex items-center gap-2 text-xs">
                                 <span className="h-2 w-2 rounded-full" style={{ background: KIND[m.kind].color }} />
                                 <span className="font-mono">{m.serial}</span>
-                                {!m.active && <Badge className="border-edge text-faint">off</Badge>}
+                                {!m.active && <Badge className="border-edge text-faint">{t('off')}</Badge>}
                                 <span className="ml-auto text-faint">
-                                  limit {m.threshold_hourly ?? '–'}/h · {m.threshold_daily ?? '–'}/day {KIND[m.kind].unit}
+                                  {t('limit {hourly}/h · {daily}/day {unit}', { hourly: m.threshold_hourly ?? '–', daily: m.threshold_daily ?? '–', unit: KIND[m.kind].unit })}
                                 </span>
-                                <button className="text-spark hover:underline" onClick={() => setEdit({ type: 'meter', parent: u.id, record: m })}>edit</button>
+                                <button className="text-spark hover:underline" onClick={() => setEdit({ type: 'meter', parent: u.id, record: m })}>{t('edit')}</button>
                               </li>
                             ))}
-                            {!u.meters.length && <li className="text-xs text-faint">No meters</li>}
+                            {!u.meters.length && <li className="text-xs text-faint">{t('No meters')}</li>}
                           </ul>
                         </div>
                       ))}
                     </div>
                   </div>
                 ))}
-                {!b.floors.length && <Empty title="No floors yet" />}
+                {!b.floors.length && <Empty title={t('No floors yet')} />}
               </div>
             </Card>
           ))}
@@ -140,6 +151,7 @@ export default function Community() {
 const PARENT_KEY = { floor: 'building_id', unit: 'floor_id', meter: 'unit_id' }
 
 function EditForm({ type, parent, record, isAdmin, onClose, onSaved }) {
+  const { t, tr } = useT()
   const form = FORMS[type]
   const [values, setValues] = useState(() => {
     const v = { ...(record || {}) }
@@ -156,12 +168,12 @@ function EditForm({ type, parent, record, isAdmin, onClose, onSaved }) {
     setBusy(true)
     setError(null)
     const body = {}
-    for (const [key, , t] of form.fields) {
+    for (const [key, , ft] of form.fields) {
       let v = values[key]
-      if (t === 'number') v = v === '' || v === undefined || v === null ? null : Number(v)
-      if (t === 'bool') v = Boolean(v)
+      if (ft === 'number') v = v === '' || v === undefined || v === null ? null : Number(v)
+      if (ft === 'bool') v = Boolean(v)
       if (v !== null && v !== undefined) body[key] = v
-      else if (t === 'number') body[key] = null
+      else if (ft === 'number') body[key] = null
     }
     if (type === 'unit' && body.occupants === null) body.occupants = 1
     if (PARENT_KEY[type]) body[PARENT_KEY[type]] = record?.[PARENT_KEY[type]] ?? parent
@@ -172,20 +184,20 @@ function EditForm({ type, parent, record, isAdmin, onClose, onSaved }) {
   }
 
   return (
-    <Modal open title={`${record ? 'Edit' : 'New'} ${form.title.toLowerCase()}`} onClose={onClose}>
+    <Modal open title={t(record ? form.editTitle : form.newTitle)} onClose={onClose}>
       <form onSubmit={save} className="space-y-3">
-        {form.fields.map(([key, label, t]) => (
-          <Field key={key} label={label} hint={key.startsWith('threshold') ? 'Leave empty for no limit. Readings above it raise an alert.' : null}>
-            {t === 'kind' ? (
+        {form.fields.map(([key, label, ft]) => (
+          <Field key={key} label={t(label)} hint={key.startsWith('threshold') ? t('Leave empty for no limit. Readings above it raise an alert.') : null}>
+            {ft === 'kind' ? (
               <Select value={values[key]} disabled={locked(key)} onChange={(e) => setValues({ ...values, [key]: e.target.value })}>
-                <option value="electricity">Electricity (kWh)</option>
-                <option value="water">Water (litres)</option>
+                <option value="electricity">{t('Electricity (kWh)')}</option>
+                <option value="water">{t('Water (litres)')}</option>
               </Select>
-            ) : t === 'bool' ? (
+            ) : ft === 'bool' ? (
               <input type="checkbox" checked={Boolean(values[key])} onChange={(e) => setValues({ ...values, [key]: e.target.checked })} className="h-4 w-4 accent-[#f5a524]" />
             ) : (
               <Input
-                type={t === 'number' ? 'number' : 'text'}
+                type={ft === 'number' ? 'number' : 'text'}
                 step="any"
                 disabled={locked(key)}
                 required={['name', 'code', 'serial', 'number'].includes(key)}
@@ -195,16 +207,16 @@ function EditForm({ type, parent, record, isAdmin, onClose, onSaved }) {
             )}
           </Field>
         ))}
-        <ErrorNote error={error} />
+        <ErrorNote error={tr(error)} />
         <div className="flex justify-end gap-2 pt-1">
           {record && type === 'meter' && isAdmin && (
             <Button type="button" variant="danger" className="mr-auto" onClick={async () => {
-              if (!confirm('Delete this meter and all its readings?')) return
+              if (!confirm(t('Delete this meter and all its readings?'))) return
               await api(`/api/meters/${record.id}`, { method: 'DELETE' }); onSaved()
-            }}>Delete meter</Button>
+            }}>{t('Delete meter')}</Button>
           )}
-          <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button variant="primary" disabled={busy}>{busy ? 'Saving…' : 'Save'}</Button>
+          <Button type="button" variant="ghost" onClick={onClose}>{t('Cancel')}</Button>
+          <Button variant="primary" disabled={busy}>{busy ? t('Saving…') : t('Save')}</Button>
         </div>
       </form>
     </Modal>
