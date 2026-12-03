@@ -1,29 +1,32 @@
+// Labels are getters so they come out in the language picked in the sidebar (see i18n.jsx).
+import { locale, t } from './i18n'
+
 export const KIND = {
-  electricity: { label: 'Electricity', unit: 'kWh', color: 'var(--color-spark)', hex: '#f5a524', soft: 'var(--color-spark-soft)' },
-  water: { label: 'Water', unit: 'L', color: 'var(--color-water)', hex: '#38bdf8', soft: 'var(--color-water-soft)' },
+  electricity: { get label() { return t('Electricity') }, unit: 'kWh', color: 'var(--color-spark)', hex: 'var(--chart-spark)', soft: 'var(--color-spark-soft)' },
+  water: { get label() { return t('Water') }, unit: 'L', color: 'var(--color-water)', hex: 'var(--chart-water)', soft: 'var(--color-water-soft)' },
 }
 
 export const SEVERITY = {
-  critical: { label: 'Critical', cls: 'bg-crit/15 text-crit border-crit/40' },
-  high: { label: 'High', cls: 'bg-bad/15 text-bad border-bad/40' },
-  medium: { label: 'Medium', cls: 'bg-warn/15 text-warn border-warn/40' },
-  low: { label: 'Low', cls: 'bg-water/15 text-water border-water/40' },
+  critical: { get label() { return t('Critical') }, cls: 'bg-crit/15 text-crit border-crit/40' },
+  high: { get label() { return t('High') }, cls: 'bg-bad/15 text-bad border-bad/40' },
+  medium: { get label() { return t('Medium') }, cls: 'bg-warn/15 text-warn border-warn/40' },
+  low: { get label() { return t('Low') }, cls: 'bg-water/15 text-water border-water/40' },
 }
 
 export const ALERT_KIND = {
-  threshold: 'Over limit',
-  spike: 'Spike',
-  night: 'Night use',
-  leak: 'Possible leak',
+  get threshold() { return t('Over limit') },
+  get spike() { return t('Spike') },
+  get night() { return t('Night use') },
+  get leak() { return t('Possible leak') },
 }
 
 // Service staff trades: label, icon name (see Icon in ui.jsx) and accent colour.
 export const TRADE = {
-  plumber: { label: 'Plumber', icon: 'wrench', tone: 'text-water', bg: 'bg-water-soft' },
-  electrician: { label: 'Electrician', icon: 'plug', tone: 'text-spark', bg: 'bg-spark-soft' },
-  caretaker: { label: 'Caretaker', icon: 'key', tone: 'text-good', bg: 'bg-good/10' },
-  housekeeping: { label: 'Housekeeping', icon: 'brush', tone: 'text-dim', bg: 'bg-panel' },
-  other: { label: 'Maintenance', icon: 'user', tone: 'text-dim', bg: 'bg-panel' },
+  plumber: { get label() { return t('Plumber') }, icon: 'wrench', tone: 'text-water', bg: 'bg-water-soft' },
+  electrician: { get label() { return t('Electrician') }, icon: 'plug', tone: 'text-spark', bg: 'bg-spark-soft' },
+  caretaker: { get label() { return t('Caretaker') }, icon: 'key', tone: 'text-good', bg: 'bg-good/10' },
+  housekeeping: { get label() { return t('Housekeeping') }, icon: 'brush', tone: 'text-dim', bg: 'bg-panel' },
+  other: { get label() { return t('Maintenance') }, icon: 'user', tone: 'text-dim', bg: 'bg-panel' },
 }
 
 export const initials = (name) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('')
@@ -48,15 +51,15 @@ export function pct(v) {
   return `${v > 0 ? '+' : ''}${num(v, 1)}%`
 }
 
-export const time = (iso) => new Date(iso).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
-export const dateShort = (iso) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
+export const time = (iso) => new Date(iso).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })
+export const dateShort = (iso) => new Date(iso).toLocaleDateString(locale(), { day: 'numeric', month: 'short' })
 export const dateTime = (iso) =>
-  new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+  new Date(iso).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 
 export function ago(iso, nowIso) {
   const diff = (new Date(nowIso || Date.now()) - new Date(iso)) / 60000
-  if (diff < 1) return 'just now'
-  if (diff < 60) return `${Math.round(diff)} min ago`
-  if (diff < 60 * 24) return `${Math.round(diff / 60)} h ago`
-  return `${Math.round(diff / 1440)} d ago`
+  if (diff < 1) return t('just now')
+  if (diff < 60) return t('{n} min ago', { n: Math.round(diff) })
+  if (diff < 60 * 24) return t('{n} h ago', { n: Math.round(diff / 60) })
+  return t('{n} d ago', { n: Math.round(diff / 1440) })
 }
