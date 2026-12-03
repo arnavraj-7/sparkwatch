@@ -5,15 +5,16 @@
 """
 import argparse
 import random
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 from sqlalchemy import insert, select
 
 from simulator.profiles import sample
 
 from .database import Base, SessionLocal, engine, init_db
-from .models import Alert, Building, Floor, Meter, Reading, Unit, User
+from .models import Alert, Building, Contact, Floor, Issue, Meter, Reading, Target, Unit, User
 from .security import hash_password
+from .services import notify
 from .services.ingest import ingest
 
 HOSTELS = [("Aravali Hostel", "ARV"), ("Nilgiri Hostel", "NLG"), ("Shivalik Hostel", "SHV")]
@@ -32,6 +33,27 @@ USERS = [  # (name, email, password, role, hostel code). Demo logins only.
     ("Aravali Warden", "manager@sparkwatch.dev", "manager123", "manager", "ARV"),
     ("Nilgiri Warden", "manager.nilgiri@sparkwatch.dev", "manager123", "manager", "NLG"),
     ("Riya (resident)", "resident@sparkwatch.dev", "resident123", "resident", "ARV"),
+]
+
+# Sample numbers only (90000 xxxxx). Replace them before switching on a real SMS provider.
+ALERT_SETTINGS = {  # email: (phone, sms, email, lowest severity that reaches them, language of their messages)
+    "admin@sparkwatch.dev": ("90000 00001", True, True, "critical", "en"),
+    "manager@sparkwatch.dev": ("90000 00002", True, False, "high", "en"),
+    "manager.nilgiri@sparkwatch.dev": ("90000 00003", True, False, "high", "hi"),
+}
+
+CONTACTS = [  # (name, trade, hostel code or None for campus-wide, shift, notes)
+    ("Ramesh Yadav", "plumber", "ARV", "8 am - 8 pm", "Keeps spare washers and tap cartridges"),
+    ("Suresh Kumar", "electrician", "ARV", "9 am - 6 pm", ""),
+    ("Mohan Lal", "caretaker", "ARV", "24 h (night duty from 10 pm)", "Has keys to every common room"),
+    ("Imran Khan", "plumber", "NLG", "8 am - 8 pm", ""),
+    ("Vikas Singh", "electrician", "NLG", "9 am - 6 pm", "Also handles geysers and water coolers"),
+    ("Rajesh Gupta", "caretaker", "NLG", "24 h (night duty from 10 pm)", ""),
+    ("Anil Verma", "plumber", "SHV", "8 am - 8 pm", ""),
+    ("Deepak Mishra", "electrician", "SHV", "10 am - 7 pm", ""),
+    ("Santosh Pal", "caretaker", "SHV", "24 h (night duty from 10 pm)", ""),
+    ("Prakash Tiwari", "other", None, "9 am - 5 pm", "Estate maintenance supervisor: call for anything major"),
+    ("Sunita Devi", "housekeeping", None, "7 am - 3 pm", "Housekeeping supervisor"),
 ]
 
 
@@ -149,6 +171,53 @@ def run(reset: bool = False, seed: int = 7, quiet: bool = False) -> None:
         db.add(User(name=name, email=email, password_hash=hash_password(pw), role=role,
                     building_id=b.id if b else None, unit_id=unit_id))
 
+    month_start = date(now.year, now.month, 1)
+    # last day of this month: the day before the 1st of next month (December rolls over to next January)
+    month_end = (date(now.year + (now.month == 12), now.month % 12 + 1, 1) - timedelta(days=1))
+    from .routers.targets import compute_baseline
+    db.flush()  # send the new users to the database now, without committing yet
+    db.add(Target(name="Campus electricity -10% this month", kind="electricity", building_id=None,
+                  baseline=compute_baseline(db, "electricity", None, month_start, month_end),
+                  reduction_pct=10, start=month_start, end=month_end))
+    nlg = by_code["NLG"]
+    w_start = now.date() - timedelta(days=12)
+    w_end = w_start + timedelta(days=29)
+    db.add(Target(name="Nilgiri water saving drive", kind="water", building_id=nlg.id,
+                  baseline=compute_baseline(db, "water", nlg.id, w_start, w_end),
+                  reduction_pct=15, start=w_start, end=w_end))
+    db.flush()
+
+    # Two reports from people: one the meters confirm, one they don't (yet).
+    resident = db.scalar(select(User).where(User.role == "resident"))
+    warden = db.scalar(select(User).where(User.email == "manager@sparkwatch.dev"))
+    spike_alert = db.scalar(select(Alert).where(Alert.meter_id == spike_meter.id, Alert.kind == "spike"))
+    db.add(Issue(unit_id=spike_meter.unit_id, reported_by=warden.id, category="appliance",
+                 description="Burning smell near the 3rd floor pantry; the water heater may be faulty.",
+                 alert_id=spike_alert.id if spike_alert else None,
+                 evidence=f"Confirmed by meter data: {spike_alert.message}" if spike_alert else ""))
+    db.add(Issue(unit_id=resident.unit_id, reported_by=resident.id, category="leak",
+                 description="Tap in the East wing washroom keeps dripping.", status="in_progress",
+                 response="Plumber booked for tomorrow morning."))
+
+    # Alert channels for staff, the service-contact directory, and a few messages in the outbox.
+    for email, (phone, sms, mail, level, lang) in ALERT_SETTINGS.items():
+        u = db.scalar(select(User).where(User.email == email))
+        u.phone, u.notify_sms, u.notify_email, u.notify_min_severity, u.language = phone, sms, mail, level, lang
+    for i, (name, trade, code, shift, notes) in enumerate(CONTACTS):
+        # sample phone numbers 90000 10000, 90000 10001, ...; only the estate supervisor (trade "other") gets an email
+        db.add(Contact(name=name, trade=trade, phone=f"90000 1{i:04d}", shift=shift, notes=notes,
+                       email=f"{name.split()[0].lower()}@example.com" if trade == "other" else None,
+                       building_id=by_code[code].id if code else None))
+    db.flush()
+    if spike_alert:
+        # one automatic alert message to staff and one SMS the warden sent to the hostel electrician
+        notify.notify_alert(db, spike_alert)
+        electrician = db.scalar(select(Contact).where(Contact.trade == "electrician",
+                                                      Contact.building_id == spike_meter.unit.floor.building_id))
+        # written in Hindi, as a warden would for hostel staff (the app lets them pick the language)
+        notify.deliver(db, "sms", electrician.phone, notify.alert_text(spike_alert, for_contact=True, lang="hi"),
+                       recipient=f"{electrician.name} (electrician)", alert_id=spike_alert.id,
+                       contact_id=electrician.id, sent_by=warden.id, building_id=electrician.building_id)
     db.commit()
 
     open_alerts = db.scalar(select(Alert.id).where(Alert.status == "open").limit(1))

@@ -9,7 +9,8 @@ from fastapi.responses import FileResponse
 from .config import CORS_ORIGINS, FRONTEND_DIST
 from .database import SessionLocal, init_db
 from .deps import user_from_token
-from .routers import alerts, auth, community, readings, sim, usage, users
+from .routers import alerts, auth, coach, community, insights, issues, notify, readings, sim, targets, usage, users
+from .services import notify as notifier
 from .services.realtime import Client, hub
 
 
@@ -29,8 +30,10 @@ app.add_middleware(CORSMiddleware, allow_origins=CORS_ORIGINS, allow_credentials
                    allow_methods=["*"], allow_headers=["*"])
 
 # Register every group of API routes (each router file adds its own /api/... paths).
-for r in (auth, users, community, readings, usage, alerts, sim):
+for r in (auth, users, community, readings, usage, alerts, targets, insights, sim, issues, coach, notify):
     app.include_router(r.router)
+
+notifier.install()  # new high/critical alerts are sent by SMS/email to wardens and admins
 
 
 @app.get("/api/health")

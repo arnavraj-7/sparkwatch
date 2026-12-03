@@ -1,5 +1,5 @@
 """End-to-end API checks against the seeded demo campus."""
-from datetime import datetime
+from datetime import datetime, timedelta
 
 
 def test_login_rejects_bad_password(client):
@@ -33,11 +33,13 @@ def test_summary_and_series(client, admin):
     assert len(series["points"]) >= 29 and series["unit"] == "L"
 
 
-def test_breakdown_and_forecast(client, admin):
+def test_breakdown_forecast_and_coach(client, admin):
     b = client.get("/api/usage/breakdown?days=7", headers=admin).json()
     assert len(b["items"]) == 3
     f = client.get("/api/usage/forecast", headers=admin).json()
     assert len(f["forecast"]) == 30 and f["next_30_days"] > 0
+    tips = client.get("/api/coach/tips", headers=admin).json()
+    assert tips["tips"] and tips["standby"]["kwh_per_day"] > 0
 
 
 def test_crud_and_manual_reading_raises_alert(client, admin):
@@ -77,6 +79,38 @@ def test_alert_workflow_and_evidence(client, admin, manager):
     assert any(p["flagged"] for p in ev["points"])
     r = client.patch(f"/api/alerts/{a['id']}", json={"status": "acknowledged", "note": "on it"}, headers=manager)
     assert r.json()["status"] == "acknowledged"
+
+
+def test_issue_is_verified_by_meter_data(client, admin):
+    unit_id = client.get("/api/meters?search=ARV-F3-W-E", headers=admin).json()[0]["unit_id"]
+    r = client.post("/api/issues", json={"category": "appliance", "description": "Heater sparking",
+                                         "unit_id": unit_id}, headers=admin).json()
+    assert r["verified"] and r["alert_id"]
+    done = client.patch(f"/api/issues/{r['id']}", json={"status": "resolved", "response": "Replaced"},
+                        headers=admin).json()
+    assert done["status"] == "resolved"
+
+
+def test_targets_and_reports(client, admin):
+    targets = client.get("/api/targets", headers=admin).json()
+    assert {t["status"] for t in targets} <= {"on_track", "at_risk", "off_track", "upcoming"}
+    today = datetime.now().date()
+    t = client.post("/api/targets", json={"name": "Test", "kind": "electricity", "reduction_pct": 5,
+                                          "start": str(today), "end": str(today + timedelta(days=29))},
+                    headers=admin)
+    assert t.status_code == 201 and t.json()["baseline"] > 0
+    rep = client.get("/api/reports/monthly", headers=admin).json()
+    assert rep["totals"]["electricity"]["usage"] > 0
+    csv = client.get("/api/reports/monthly.csv", headers=admin)
+    assert csv.text.startswith("building,floor,unit")
+
+
+def test_status_map_and_health(client, admin):
+    m = client.get("/api/status/map", headers=admin).json()
+    statuses = {u["status"] for b in m["buildings"] for f in b["floors"] for u in f["units"]}
+    assert "red" in statuses
+    h = client.get("/api/status/health", headers=admin).json()
+    assert h["counts"]["ok"] >= 30
 
 
 def test_sim_fault_validation(client, admin):
