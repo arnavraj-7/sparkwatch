@@ -21,6 +21,7 @@ export const LANGUAGES = [
 
 // Each language file is loaded only when someone picks it (Vite splits them into separate chunks).
 const LOADERS = import.meta.glob('../locales/*.js')
+const RELOADED = 'sparkwatch.reloadedForLang'
 const loaderFor = (code) => LOADERS[`../locales/${code}.js`]
 export const LANGS = LANGUAGES.filter((l) => l.code === 'en' || loaderFor(l.code))
 
@@ -92,7 +93,19 @@ export function I18nProvider({ children }) {
   const setLang = useCallback(async (code) => {
     const load = code === 'en' ? null : loaderFor(code)
     if (!load) code = 'en'
-    const dict = load ? (await load()).default : {}
+    let dict = {}
+    if (load) {
+      try {
+        dict = (await load()).default
+        sessionStorage.removeItem(RELOADED)
+      } catch {
+        // The page is older than the server: a new version went live and renamed the language files.
+        // Remember the choice and reload once, so the new page opens in this language.
+        try { localStorage.setItem(STORAGE_KEY, code) } catch { /* ignore */ }
+        if (!sessionStorage.getItem(RELOADED)) { sessionStorage.setItem(RELOADED, '1'); window.location.reload() }
+        return
+      }
+    }
     current = { lang: code, dict }
     try { localStorage.setItem(STORAGE_KEY, code) } catch { /* ignore */ }
     document.documentElement.lang = code
