@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import CarbonCard from '../components/CarbonCard'
+import CoachPanel from '../components/CoachPanel'
 import ScopePicker, { defaultScope, scopeLabel, scopeQuery, useCommunity } from '../components/ScopePicker'
 import {
   Card, Empty, ErrorNote, KindToggle, Loading, PageHeader, SeverityBadge, Stat, Trend, axis, chartTooltip,
@@ -8,11 +10,15 @@ import {
 import { qs } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { ALERT_KIND, KIND, ago, dateShort, inr, qty } from '../lib/format'
+import { locale, mark, useT } from '../lib/i18n'
 import { useLiveEvents } from '../lib/live'
 import { useApi } from '../lib/useApi'
 
+const TITLE = { admin: mark('Campus overview'), manager: mark('Building overview'), resident: mark('Your unit') }
+
 export default function Dashboard() {
   const { user } = useAuth()
+  const { t, tr } = useT()
   const { data: tree } = useCommunity()
   const [scope, setScope] = useState(defaultScope(user))
   const [kind, setKind] = useState('electricity')
@@ -49,43 +55,43 @@ export default function Dashboard() {
   return (
     <div>
       <PageHeader
-        title={{ admin: 'Campus overview', manager: 'Building overview', resident: 'Your unit' }[user.role]}
-        subtitle={s ? `${scopeLabel(tree, scope.scope, scope.id)} · data up to ${new Date(s.as_of).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}` : ' '}
+        title={t(TITLE[user.role])}
+        subtitle={s ? `${scopeLabel(tree, scope.scope, scope.id)} · ${t('data up to {date}', { date: new Date(s.as_of).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' }) })}` : ' '}
       >
         <ScopePicker tree={tree} value={scope} onChange={setScope} />
       </PageHeader>
-      <ErrorNote error={summary.error} />
+      <ErrorNote error={tr(summary.error)} />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Electricity today" accent={KIND.electricity.color} value={e ? qty(e.today, 'kWh') : '…'}
-          trend={<Trend value={e?.today_change_pct} />} sub="vs same time yesterday" />
-        <Stat label="Water today" accent={KIND.water.color} value={w ? qty(w.today, 'L') : '…'}
-          trend={<Trend value={w?.today_change_pct} />} sub="vs same time yesterday" />
-        <Stat label="Electricity, last 7 days" value={e ? qty(e.last_7_days, 'kWh') : '…'}
-          trend={<Trend value={e?.week_change_pct} />} sub="vs previous week" />
+        <Stat label={t('Electricity today')} accent={KIND.electricity.color} value={e ? qty(e.today, 'kWh') : '…'}
+          trend={<Trend value={e?.today_change_pct} />} sub={t('vs same time yesterday')} />
+        <Stat label={t('Water today')} accent={KIND.water.color} value={w ? qty(w.today, 'L') : '…'}
+          trend={<Trend value={w?.today_change_pct} />} sub={t('vs same time yesterday')} />
+        <Stat label={t('Electricity, last 7 days')} value={e ? qty(e.last_7_days, 'kWh') : '…'}
+          trend={<Trend value={e?.week_change_pct} />} sub={t('vs previous week')} />
         <Stat
-          label="Open alerts"
+          label={t('Open alerts')}
           value={s ? openTotal : '…'}
           accent={open?.critical ? 'var(--color-crit)' : openTotal ? 'var(--color-warn)' : 'var(--color-good)'}
-          sub={open ? `${open.critical} critical · ${open.high} high · ${open.medium} medium` : ''}
+          sub={open ? t('{critical} critical · {high} high · {medium} medium', { critical: open.critical, high: open.high, medium: open.medium }) : ''}
         />
       </div>
 
       <div className="mt-4 grid gap-4 lg:grid-cols-3">
         <Card
           className="lg:col-span-2"
-          title="Daily usage"
-          subtitle="Last 3 weeks · faded bar = today so far"
+          title={t('Daily usage')}
+          subtitle={t('Last 3 weeks · faded bar = today so far')}
           action={<KindToggle value={kind} onChange={setKind} />}
         >
           {series.loading && !series.data ? <Loading /> : (
             <div className="h-64">
               <ResponsiveContainer>
                 <BarChart data={points} margin={{ left: -10, right: 4, top: 6 }}>
-                  <CartesianGrid stroke="#252a33" vertical={false} />
+                  <CartesianGrid stroke="var(--color-edge)" vertical={false} />
                   <XAxis dataKey="t" tickFormatter={dateShort} {...axis} minTickGap={20} />
                   <YAxis {...axis} width={56} tickFormatter={(v) => qty(v, meta.unit).replace(` ${meta.unit}`, '')} />
-                  <Tooltip {...chartTooltip} labelFormatter={(t) => new Date(t).toDateString()}
+                  <Tooltip {...chartTooltip} labelFormatter={(d) => new Date(d).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}
                     formatter={(v) => [qty(v, meta.unit), meta.label]} />
                   <Bar dataKey="value" fill={meta.hex} radius={[4, 4, 0, 0]} maxBarSize={28}>
                     {points.map((p) => <Cell key={p.t} fillOpacity={p.partial ? 0.35 : 1} />)}
@@ -96,12 +102,12 @@ export default function Dashboard() {
           )}
         </Card>
 
-        <Card title="Where it goes" subtitle={childScope ? 'Last 7 days, with change vs the week before' : 'Your unit'}>
+        <Card title={t('Where it goes')} subtitle={childScope ? t('Last 7 days, with change vs the week before') : t('Your unit')}>
           {!childScope ? (
             <div className="space-y-3 text-sm">
-              <div className="flex justify-between"><span className="text-dim">This month so far</span><span className="num">{qty(e?.month_to_date, 'kWh')}</span></div>
-              <div className="flex justify-between"><span className="text-dim">Water this month</span><span className="num">{qty(w?.month_to_date, 'L')}</span></div>
-              <div className="flex justify-between"><span className="text-dim">Meters</span><span className="num">{(e?.meters || 0) + (w?.meters || 0)}</span></div>
+              <div className="flex justify-between"><span className="text-dim">{t('This month so far')}</span><span className="num">{qty(e?.month_to_date, 'kWh')}</span></div>
+              <div className="flex justify-between"><span className="text-dim">{t('Water this month')}</span><span className="num">{qty(w?.month_to_date, 'L')}</span></div>
+              <div className="flex justify-between"><span className="text-dim">{t('Meters')}</span><span className="num">{(e?.meters || 0) + (w?.meters || 0)}</span></div>
             </div>
           ) : breakdown.loading && !breakdown.data ? <Loading /> : (
             <Breakdown items={breakdown.data?.items || []} unit={meta.unit} color={meta.hex} />
@@ -109,9 +115,11 @@ export default function Dashboard() {
         </Card>
       </div>
 
-      <div className="mt-4">
-        <div>
-          <Card title="Active alerts" action={<Link to="/alerts" className="text-xs text-spark hover:underline">All alerts →</Link>} pad={false}>
+      <div className="mt-4 grid gap-4 lg:grid-cols-3">
+        <div className="lg:col-span-2"><CoachPanel scope={scope} /></div>
+        <div className="space-y-4">
+          <CarbonCard scope={scope} />
+          <Card title={t('Active alerts')} action={<Link to="/alerts" className="text-xs text-spark hover:underline">{t('All alerts')} →</Link>} pad={false}>
             {alerts.data?.length ? (
               <ul className="divide-y divide-edge">
                 {alerts.data.map((a) => (
@@ -124,13 +132,13 @@ export default function Dashboard() {
                       </div>
                       <div className="mt-1 truncate text-xs text-dim">{a.building_name} · {a.unit_name}</div>
                       {a.impact?.cost_inr_month ? (
-                        <div className="mt-0.5 text-xs text-warn">≈ {inr(a.impact.cost_inr_month)}/month if not fixed</div>
+                        <div className="mt-0.5 text-xs text-warn">{t('≈ {amount}/month if not fixed', { amount: inr(a.impact.cost_inr_month) })}</div>
                       ) : null}
                     </Link>
                   </li>
                 ))}
               </ul>
-            ) : <Empty title="No active alerts">Everything looks normal.</Empty>}
+            ) : <Empty title={t('No active alerts')}>{t('Everything looks normal.')}</Empty>}
           </Card>
         </div>
       </div>
@@ -139,6 +147,7 @@ export default function Dashboard() {
 }
 
 function Breakdown({ items, unit, color }) {
+  const { t } = useT()
   if (!items.length) return <Empty />
   const max = Math.max(...items.map((i) => i.value)) || 1
   return (
@@ -156,7 +165,7 @@ function Breakdown({ items, unit, color }) {
             <span className="w-14 text-right text-xs"><Trend value={i.change_pct} /></span>
           </div>
           {i.per_occupant !== null && (
-            <div className="mt-0.5 text-[11px] text-faint">{qty(i.per_occupant, unit)} per person</div>
+            <div className="mt-0.5 text-[11px] text-faint">{t('{amount} per person', { amount: qty(i.per_occupant, unit) })}</div>
           )}
         </li>
       ))}
