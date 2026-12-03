@@ -37,10 +37,8 @@ USERS = [  # (name, email, password, role, hostel code). Demo logins only.
 ]
 
 # Sample numbers only (90000 xxxxx). Replace them before switching on a real SMS provider.
-# For a live demo, set DEMO_PHONE: the admin, the Aravali warden and the Aravali plumber and
-# electrician then use that number instead, so alerts and "send to technician" reach a real phone.
-DEMO_PHONE_USERS = {"admin@sparkwatch.dev", "manager@sparkwatch.dev"}
-DEMO_PHONE_CONTACTS = {"Ramesh Yadav", "Suresh Kumar"}
+# For a live demo, set DEMO_PHONE: every staff member above and every service contact then use that
+# number instead, so automatic alerts and "send to technician" always reach a real phone.
 ALERT_SETTINGS = {  # email: (phone, sms, email, lowest severity that reaches them, language of their messages)
     "admin@sparkwatch.dev": ("90000 00001", True, True, "critical", "en"),
     "manager@sparkwatch.dev": ("90000 00002", True, False, "high", "en"),
@@ -209,11 +207,11 @@ def run(reset: bool = False, seed: int = 7, quiet: bool = False) -> None:
     for email, (phone, sms, mail, level, lang) in ALERT_SETTINGS.items():
         u = db.scalar(select(User).where(User.email == email))
         u.phone, u.notify_sms, u.notify_email, u.notify_min_severity, u.language = phone, sms, mail, level, lang
-        if demo_phone and email in DEMO_PHONE_USERS:
+        if demo_phone:
             u.phone = demo_phone
     for i, (name, trade, code, shift, notes) in enumerate(CONTACTS):
         # sample phone numbers 90000 10000, 90000 10001, ...; only the estate supervisor (trade "other") gets an email
-        phone = demo_phone if demo_phone and name in DEMO_PHONE_CONTACTS else f"90000 1{i:04d}"
+        phone = demo_phone or f"90000 1{i:04d}"
         db.add(Contact(name=name, trade=trade, phone=phone, shift=shift, notes=notes,
                        email=f"{name.split()[0].lower()}@example.com" if trade == "other" else None,
                        building_id=by_code[code].id if code else None))
