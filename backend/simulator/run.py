@@ -3,7 +3,7 @@
 Logs in as an admin, then every tick posts one simulated hour of readings for every
 active meter through the normal API, so simulated data goes through the same
 validation, analysis and alerting as real data. Faults that the admin injects from
-the Live page are picked up each tick.
+the Live page, and meters switched off or added, are picked up each tick.
 
     python -m simulator.run --interval 3
 """
@@ -16,6 +16,18 @@ from datetime import datetime, timedelta
 import httpx
 
 from .profiles import sample
+
+
+def load_units(client: httpx.Client) -> dict[int, int]:
+    """Occupants per unit, to scale each meter's profile."""
+    return {u["id"]: u["occupants"]
+            for b in client.get("/api/community").json()
+            for f in b["floors"] for u in f["units"]}
+
+
+def active_meters(client: httpx.Client) -> list[dict]:
+    """Meters that are switched on right now; switched-off meters get no readings."""
+    return [m for m in client.get("/api/meters").json() if m["active"]]
 
 
 def main() -> None:
@@ -36,11 +48,8 @@ def main() -> None:
         sys.exit(f"Login failed ({r.status_code}): {r.text}")
     client.headers["Authorization"] = f"Bearer {r.json()['token']}"  # send the login token with every later request
 
-    # Occupants per unit, to scale each meter's profile.
-    occupants = {u["id"]: u["occupants"]
-                 for b in client.get("/api/community").json()
-                 for f in b["floors"] for u in f["units"]}
-    meters = [m for m in client.get("/api/meters").json() if m["active"]]
+    occupants = load_units(client)
+    meters = active_meters(client)
     if not meters:
         sys.exit("No meters found. Run the seed script first: python -m app.seed")
 
@@ -51,6 +60,10 @@ def main() -> None:
     done = 0
     while not args.hours or done < args.hours:  # --hours 0 means run forever
         started = time.monotonic()
+        # reload the meter list every tick, so switching a meter off (or adding one) takes effect at once
+        meters = active_meters(client)
+        if any(m["unit_id"] not in occupants for m in meters):
+            occupants = load_units(client)  # a new unit was added since the last tick
         # faults the admin has switched on from the Live page, grouped by meter id
         faults: dict[int, set[str]] = {}
         spike_ids = []
