@@ -1,0 +1,37 @@
+# docker compose up --build              -> app on http://localhost:8000 with PostgreSQL
+# docker compose --profile live up       -> also runs the live meter simulator
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: sparkwatch
+      POSTGRES_PASSWORD: sparkwatch
+      POSTGRES_DB: sparkwatch
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sparkwatch"]
+      interval: 3s
+      retries: 20
+
+  app:
+    build: .
+    environment:
+      DATABASE_URL: postgresql+psycopg://sparkwatch:sparkwatch@db:5432/sparkwatch
+      JWT_SECRET: ${JWT_SECRET:-change-this-to-a-long-random-string-before-deploying}
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  simulator:
+    build: .
+    profiles: ["live"]
+    command: python -m simulator.run --api http://app:8000 --interval 3
+    depends_on:
+      - app
+    restart: on-failure
+
+volumes:
+  pgdata:
