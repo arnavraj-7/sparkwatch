@@ -1,6 +1,7 @@
 // Choose what to look at: whole campus, a building, a floor or a wing (limited by role).
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useAuth } from '../lib/auth'
+import { mark, t, useT } from '../lib/i18n'
 import { useApi } from '../lib/useApi'
 
 export function useCommunity() {
@@ -8,7 +9,7 @@ export function useCommunity() {
 }
 
 export function scopeLabel(tree, scope, id) {
-  if (!tree || scope === 'campus') return 'Whole campus'
+  if (!tree || scope === 'campus') return t('Whole campus')
   for (const b of tree) {
     if (scope === 'building' && b.id === id) return b.name
     for (const f of b.floors) {
@@ -29,6 +30,7 @@ const short = (name) => name.replace(/\s*wing$/i, '')
 
 export default function ScopePicker({ tree, value, onChange }) {
   const { user } = useAuth()
+  const { t } = useT()
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const box = useRef(null)
@@ -38,10 +40,10 @@ export default function ScopePicker({ tree, value, onChange }) {
   const places = useMemo(() => {
     const out = []
     for (const b of tree || []) {
-      out.push({ scope: 'building', id: b.id, label: b.name, kind: 'Hostel' })
+      out.push({ scope: 'building', id: b.id, label: b.name, kind: mark('Hostel') })
       for (const f of b.floors) {
-        out.push({ scope: 'floor', id: f.id, label: `${b.name} · ${f.name}`, kind: 'Floor' })
-        for (const u of f.units) out.push({ scope: 'unit', id: u.id, label: `${b.name} · ${f.name} · ${u.name}`, kind: 'Wing' })
+        out.push({ scope: 'floor', id: f.id, label: `${b.name} · ${f.name}`, kind: mark('Floor') })
+        for (const u of f.units) out.push({ scope: 'unit', id: u.id, label: `${b.name} · ${f.name} · ${u.name}`, kind: mark('Wing') })
       }
     }
     return out
@@ -74,25 +76,25 @@ export default function ScopePicker({ tree, value, onChange }) {
         onClick={() => setOpen((o) => !o)}
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-label="Area to show"
+        aria-label={t('Area to show')}
         className={`flex max-w-72 items-center gap-2 rounded-lg border bg-panel-2 px-3 py-1.5 text-sm text-ink hover:border-spark/60 ${open ? 'border-spark' : 'border-edge'}`}
       >
-        <span className="truncate">{scopeLabel(tree, value.scope, value.id) || 'Choose area'}</span>
+        <span className="truncate">{scopeLabel(tree, value.scope, value.id) || t('Choose area')}</span>
         <svg viewBox="0 0 20 20" className={`h-4 w-4 flex-none text-dim transition-transform ${open ? 'rotate-180' : ''}`} fill="currentColor" aria-hidden="true">
           <path d="M5.2 7.2a.75.75 0 0 1 1.06 0L10 10.94l3.74-3.74a.75.75 0 1 1 1.06 1.06l-4.27 4.27a.75.75 0 0 1-1.06 0L5.2 8.26a.75.75 0 0 1 0-1.06Z" />
         </svg>
       </button>
 
       {open && (
-        <div role="dialog" aria-label="Choose an area" className="absolute right-0 z-40 mt-2 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-xl border border-edge bg-panel-2 shadow-2xl shadow-black/50">
+        <div role="dialog" aria-label={t('Choose an area')} className="absolute right-0 z-40 mt-2 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-xl border border-edge bg-panel-2 shadow-2xl shadow-black/50">
           <div className="border-b border-edge p-2">
             <input
               ref={search}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter' && matches[0]) pick(matches[0].scope, matches[0].id) }}
-              placeholder="Search, e.g. nilgiri 2 east"
-              aria-label="Search areas"
+              placeholder={t('Search, e.g. nilgiri 2 east')}
+              aria-label={t('Search areas')}
               className="w-full rounded-md border border-edge bg-panel px-2.5 py-1.5 text-sm text-ink placeholder:text-faint focus:border-spark focus:outline-none"
             />
           </div>
@@ -102,15 +104,15 @@ export default function ScopePicker({ tree, value, onChange }) {
               matches.length ? matches.map((p) => (
                 <button key={`${p.scope}${p.id}`} type="button" onClick={() => pick(p.scope, p.id)} className={`${row} ${isOn(p.scope, p.id) ? on : ''}`}>
                   <span className="min-w-0 flex-1 truncate">{p.label}</span>
-                  <span className="text-[11px] text-faint">{p.kind}</span>
+                  <span className="text-[11px] text-faint">{t(p.kind)}</span>
                 </button>
-              )) : <p className="px-2.5 py-4 text-center text-sm text-faint">No area matches “{query}”</p>
+              )) : <p className="px-2.5 py-4 text-center text-sm text-faint">{t('No area matches “{query}”', { query })}</p>
             ) : (
               <>
                 {user.role === 'admin' && (
                   <button type="button" onClick={() => pick('campus')} className={`${row} font-medium ${isOn('campus') ? on : ''}`}>
-                    Whole campus
-                    <span className="ml-auto text-[11px] font-normal text-faint">{(tree || []).length} hostels</span>
+                    {t('Whole campus')}
+                    <span className="ml-auto text-[11px] font-normal text-faint">{(tree || []).length === 1 ? t('1 hostel') : t('{n} hostels', { n: (tree || []).length })}</span>
                   </button>
                 )}
                 {(tree || []).map((b) => (
