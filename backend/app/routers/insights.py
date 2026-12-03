@@ -63,12 +63,15 @@ class BillIn(BaseModel):
 
 @router.get("/tariff")
 def tariff(_=Depends(current_user)):
-    """Any signed-in user. Returns the default example tariff, used to fill in the form."""
+    """Any signed-in user. The official electricity tariff the bill uses (shown locked on the Bill page)."""
     return {
         "slabs": [{"upto": u, "rate": r} for u, r in billing.DEFAULT_ELECTRICITY_SLABS],
         "fixed_charge": billing.DEFAULT_FIXED_CHARGE,
+        "fixed_per_kw": billing.FIXED_CHARGE_PER_KW,
+        "assumed_load_kw": billing.ASSUMED_LOAD_KW,
         "water_rate_per_kl": billing.DEFAULT_WATER_RATE_PER_KL,
-        "note": "Example tariff. Replace with your electricity board's current slabs.",
+        "locked": True,
+        "note": billing.TARIFF_SOURCE,
     }
 
 

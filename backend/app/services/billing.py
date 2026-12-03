@@ -1,19 +1,27 @@
 """Slab-wise bill estimation.
 
-Each unit is billed separately (slabs apply per connection), then summed for a
-floor, building or campus. The default tariff is an EXAMPLE: replace the numbers
-with your electricity board's current slabs.
+Each unit (wing) is billed separately, like one domestic connection (slabs apply per connection),
+then summed for a floor, building or campus.
+
+The electricity tariff is the official Uttar Pradesh rate for FY 2026-27: UPPCL public notice of the
+rate schedule approved by UPERC (tariff order of 2 July 2026), category LMV-1 domestic, urban
+("other metered domestic consumers", not lifeline). The app shows it locked; update it here when
+UPERC issues a new order.
 """
 from dataclasses import dataclass
 
-DEFAULT_ELECTRICITY_SLABS = [  # (units up to, rupees per kWh); None = everything above
+TARIFF_SOURCE = ("UPPCL public notice for FY 2026-27, under the UPERC tariff order of 2 July 2026. "
+                 "Category LMV-1: domestic, urban, metered.")
+DEFAULT_ELECTRICITY_SLABS = [  # (units a month up to, rupees per kWh); None = everything above
     (100, 5.50),
+    (150, 5.50),
     (300, 6.00),
-    (500, 6.50),
-    (None, 7.00),
+    (None, 6.50),
 ]
-DEFAULT_FIXED_CHARGE = 150.0        # rupees per connection per month
-DEFAULT_WATER_RATE_PER_KL = 22.0    # rupees per 1000 litres
+FIXED_CHARGE_PER_KW = 110.0         # rupees per kW of sanctioned load per month (LMV-1 urban)
+ASSUMED_LOAD_KW = 6                 # sanctioned load we assume per wing (peak use is about 5.5 kW)
+DEFAULT_FIXED_CHARGE = FIXED_CHARGE_PER_KW * ASSUMED_LOAD_KW  # rupees per connection per month
+DEFAULT_WATER_RATE_PER_KL = 22.0    # rupees per 1000 litres (example: water is not billed by UPPCL)
 
 
 @dataclass

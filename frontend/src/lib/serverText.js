@@ -42,7 +42,7 @@ export const SERVER_TEMPLATES = [
   'Review them in the Alerts page.',
   // reports, bills and issue checks (routers/usage.py, insights.py, issues.py, services/billing.py)
   'Linear trend over the last 8 weeks plus the average day-of-week pattern',
-  "Example tariff. Replace with your electricity board's current slabs.",
+  'UPPCL public notice for FY 2026-27, under the UPERC tariff order of 2 July 2026. Category LMV-1: domestic, urban, metered.',
   'Whole campus',
   'Water',
   'Fixed charge x {n}',

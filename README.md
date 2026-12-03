@@ -29,7 +29,7 @@ rupee cost attached, and saving targets that everyone can follow.
 | Feature | How it works |
 |---|---|
 | **Smart anomaly detection** | Four detectors run on every reading: limit breach, **spike** (compared with the same hour on previous days, so normal morning and evening peaks don't count), **night-time use** (vs the meter's normal night level) and **leak** (water that never stops flowing for 4+ night hours) |
-| **Tariff & bill estimator** | Slab-wise billing per connection, editable slabs, and a what-if slider that shows the saving for a month and a year |
+| **Tariff & bill estimator** | Slab-wise billing per connection on the official UPPCL FY 2026-27 domestic tariff (shown locked), and a what-if slider that shows the saving for a month and a year |
 | **Eco-challenges** | Wings, floors and hostels ranked by the cut in usage **per person**, so big wings aren't penalised |
 | **Carbon footprint score** | kWh → CO₂ with the CEA grid factor and an A–E rating per person per day |
 | **Live dashboard & forecast** | WebSocket stream from the simulator, and a 30-day forecast (linear trend + day-of-week pattern) |
@@ -112,7 +112,8 @@ cd frontend
 npm install
 npm run dev                       # http://localhost:5173
 
-# live meter simulator (new terminal, from backend/)
+# live meter simulator: press Start simulator on the Live page (admin),
+# or run it from a terminal (from backend/)
 python -m simulator.run --interval 3
 ```
 
@@ -177,7 +178,7 @@ frontend/src/
 ## Notes and assumptions
 
 - Readings are **consumption per hour** (kWh or litres), not cumulative meter registers.
-- The tariff is an **example**; edit the slabs on the Bill page or in `services/billing.py`.
+- The tariff is the official UPPCL rate for FY 2026-27 (UPERC order of 2 July 2026, LMV-1 domestic urban). It is locked in the app; when UPERC issues a new order, update `services/billing.py`.
 - SMS and email run in **demo mode** unless a provider is configured: messages are recorded in the outbox but not sent. Set `SMS_PROVIDER=twilio` or `fast2sms` (with its API key) and `SMTP_HOST` to send for real; see `.env.example`. The seeded phone numbers (90000 xxxxx) are samples.
 - The CO₂ factor (0.71 kg/kWh) approximates the CEA grid average. The A–E bands are our own hostel benchmark.
 - Demo data is generated, not real campus data.

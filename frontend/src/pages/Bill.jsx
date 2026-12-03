@@ -1,7 +1,8 @@
-// Slab-wise bill estimate for the month, with a what-if saving slider and an editable tariff.
+// Slab-wise bill estimate for the month, with a what-if saving slider. The tariff is the official
+// UPPCL rate (services/billing.py), shown locked: it is set by the government, not by the user.
 import { useEffect, useState } from 'react'
 import ScopePicker, { defaultScope, scopeLabel, scopeQuery, useCommunity } from '../components/ScopePicker'
-import { Button, Card, ErrorNote, Input, KindToggle, Loading, PageHeader } from '../components/ui'
+import { Card, ErrorNote, Icon, KindToggle, Loading, PageHeader } from '../components/ui'
 import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { inr, num, qty } from '../lib/format'
@@ -16,30 +17,19 @@ export default function Bill() {
   const [scope, setScope] = useState(defaultScope(user))
   const [kind, setKind] = useState('electricity')
   const [cut, setCut] = useState(15)
-  const [slabs, setSlabs] = useState(null)
-  const [fixed, setFixed] = useState(null)
   const [result, setResult] = useState(null)
   const [error, setError] = useState(null)
 
   useEffect(() => {
-    if (tariff.data && !slabs) {
-      setSlabs(tariff.data.slabs)
-      setFixed(tariff.data.fixed_charge)
-    }
-  }, [tariff.data, slabs])
-
-  useEffect(() => {
-    if (!slabs) return undefined
+    // no tariff in the body: the server always uses the official one
     const timer = setTimeout(() => {
-      api('/api/insights/bill', {
-        method: 'POST',
-        body: { kind, ...scopeQuery(scope), reduction_pct: cut, slabs, fixed_charge: Number(fixed) || 0 },
-      }).then((r) => { setResult(r); setError(null) }).catch((e) => setError(e.message))
+      api('/api/insights/bill', { method: 'POST', body: { kind, ...scopeQuery(scope), reduction_pct: cut } })
+        .then((r) => { setResult(r); setError(null) }).catch((e) => setError(e.message))
     }, 250)
     return () => clearTimeout(timer)
-  }, [kind, scope, cut, slabs, fixed])
+  }, [kind, scope, cut])
 
-  const editSlab = (i, key, value) => setSlabs(slabs.map((s, j) => (j === i ? { ...s, [key]: value === '' ? null : Number(value) } : s)))
+  const tf = tariff.data
 
   return (
     <div>
@@ -91,24 +81,29 @@ export default function Bill() {
         </div>
       )}
 
-      {kind === 'electricity' && slabs && (
-        <Card className="mt-4" title={t('Tariff slabs')} subtitle={tr(tariff.data?.note)}>
-          <div className="grid gap-2 md:grid-cols-5">
-            {slabs.map((s, i) => (
-              <div key={i} className="rounded-lg border border-edge bg-panel-2 p-2.5">
-                <div className="text-[11px] text-faint">{t('Slab {n}: up to (kWh)', { n: i + 1 })}</div>
-                <Input type="number" value={s.upto ?? ''} placeholder={t('no limit')} disabled={i === slabs.length - 1}
-                  onChange={(e) => editSlab(i, 'upto', e.target.value)} />
-                <div className="mt-1.5 text-[11px] text-faint">{t('₹ per kWh')}</div>
-                <Input type="number" step="0.05" value={s.rate} onChange={(e) => editSlab(i, 'rate', e.target.value)} />
-              </div>
-            ))}
-            <div className="rounded-lg border border-edge bg-panel-2 p-2.5">
-              <div className="text-[11px] text-faint">{t('Fixed charge per connection (₹)')}</div>
-              <Input type="number" value={fixed ?? ''} onChange={(e) => setFixed(e.target.value)} />
-              <Button size="sm" variant="ghost" className="mt-2" onClick={() => { setSlabs(tariff.data.slabs); setFixed(tariff.data.fixed_charge) }}>{t('Reset')}</Button>
+      {kind === 'electricity' && tf && (
+        <Card className="mt-4" title={t('Tariff slabs')} subtitle={t('Official UPPCL rates for FY 2026-27, approved by UPERC. Locked: set by the government.')}
+          action={<span className="inline-flex items-center gap-1.5 rounded-full border border-edge bg-panel-2 px-2.5 py-1 text-xs text-dim"><Icon name="lock" className="h-3.5 w-3.5" />{t('Locked')}</span>}>
+          <div className="grid gap-2 sm:grid-cols-2 md:grid-cols-5">
+            {tf.slabs.map((s, i) => {
+              const from = i === 0 ? 0 : tf.slabs[i - 1].upto + 1
+              return (
+                <div key={i} className="rounded-lg border border-edge bg-panel-2 p-3">
+                  <div className="text-[11px] text-faint">
+                    {s.upto == null ? t('Above {n} kWh a month', { n: num(tf.slabs[i - 1].upto) }) : t('{from}–{to} kWh a month', { from: num(from), to: num(s.upto) })}
+                  </div>
+                  <div className="num mt-1 text-lg font-semibold">₹{s.rate.toFixed(2)}<span className="ml-1 text-xs font-normal text-faint">{t('per kWh')}</span></div>
+                </div>
+              )
+            })}
+            <div className="rounded-lg border border-edge bg-panel-2 p-3">
+              <div className="text-[11px] text-faint">{t('Fixed charge')}</div>
+              <div className="num mt-1 text-lg font-semibold">{inr(tf.fixed_charge)}<span className="ml-1 text-xs font-normal text-faint">{t('a month per wing')}</span></div>
+              <div className="mt-0.5 text-[11px] text-faint">{t('₹{rate} per kW × {kw} kW', { rate: num(tf.fixed_per_kw), kw: tf.assumed_load_kw })}</div>
             </div>
           </div>
+          <p className="mt-3 text-xs text-faint">{tr(tf.note)}{' '}
+            {t('Each wing is billed as one domestic connection with an assumed {kw} kW sanctioned load. A campus on a single 11 kV bulk supply is billed differently.', { kw: tf.assumed_load_kw })}</p>
         </Card>
       )}
     </div>
