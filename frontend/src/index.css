@@ -39,10 +39,11 @@
 
 :root[data-theme='light'] {
   color-scheme: light;
-  --color-bg: #f4f5f7;
-  --color-panel: #ffffff;
-  --color-panel-2: #f0f2f5;
-  --color-edge: #dfe3e8;
+  /* softer than pure white: a warm paper grey behind, off-white panels */
+  --color-bg: #e9e7e1;
+  --color-panel: #f5f4f0;
+  --color-panel-2: #edebe5;
+  --color-edge: #d8d4cb;
   --color-ink: #14171c;
   --color-dim: #525b69;
   --color-faint: #7b8492;
@@ -58,7 +59,7 @@
 
   --shadow-card: 0 1px 2px rgba(16, 24, 40, 0.05), 0 1px 3px rgba(16, 24, 40, 0.04);
   --chart-cursor: rgba(20, 23, 28, 0.05);
-  --scroll-thumb: #c9ced6;
+  --scroll-thumb: #c4bfb4;
   --chart-spark: #e08a0b;
   --chart-water: #0ea5e9;
 }
