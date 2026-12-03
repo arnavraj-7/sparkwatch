@@ -1,5 +1,6 @@
 // People report problems; the meters are checked to confirm them; staff respond.
 import { useState } from 'react'
+import { AiBadge } from '../components/AiText'
 import { useCommunity } from '../components/ScopePicker'
 import { Badge, Button, Card, Empty, ErrorNote, Field, Icon, Loading, PageHeader, Select, Tabs, Textarea } from '../components/ui'
 import { api, qs } from '../lib/api'
@@ -120,11 +121,26 @@ function ReportForm({ user, onSent }) {
   )
 }
 
+const URGENCY = { low: mark('low'), medium: mark('medium'), high: mark('high'), critical: mark('critical') }
+const TRADE = { plumber: mark('plumber'), electrician: mark('electrician'), caretaker: mark('caretaker'), other: mark('other') }
+
 function IssueRow({ issue: i, canEdit, onChanged }) {
   const { t, tr } = useT()
   const [response, setResponse] = useState(i.response)
   const [open, setOpen] = useState(false)
   const [error, setError] = useState(null)
+  const [draft, setDraft] = useState(null) // the AI's urgency, trade and summary for this report
+  const [drafting, setDrafting] = useState(false)
+  const { lang } = useT()
+
+  const draftReply = async () => {
+    setDrafting(true); setError(null)
+    try {
+      const d = await api(`/api/ai/issues/${i.id}/draft?lang=${lang}`, { method: 'POST' })
+      setDraft(d)
+      setResponse(d.reply)
+    } catch (e) { setError(e.message) } finally { setDrafting(false) }
+  }
 
   const update = async (status) => {
     try {
@@ -152,11 +168,24 @@ function IssueRow({ issue: i, canEdit, onChanged }) {
       )}
       {open && (
         <div className="mt-2 space-y-2">
+          {draft && (
+            <div className="flex flex-wrap items-center gap-2 rounded-md border border-spark/30 bg-spark/5 px-2 py-1.5 text-xs">
+              <AiBadge ai={draft.ai} model={draft.model} />
+              <span>{t('Urgency: {level}', { level: t(URGENCY[draft.urgency] ?? draft.urgency) })}</span>
+              <span className="text-faint">·</span>
+              <span>{t('Send: {trade}', { trade: t(TRADE[draft.trade] ?? draft.trade) })}</span>
+              <span className="basis-full text-dim">{tr(draft.summary)}</span>
+            </div>
+          )}
           <Textarea value={response} onChange={(e) => setResponse(e.target.value)} placeholder={t('Reply to the reporter')} />
           <ErrorNote error={tr(error)} />
           <div className="flex gap-2">
             <Button size="sm" onClick={() => update('in_progress')}>{t('Working on it')}</Button>
             <Button size="sm" variant="primary" onClick={() => update('resolved')}>{t('Resolved')}</Button>
+            <Button size="sm" disabled={drafting} onClick={draftReply}>
+              <Icon name="sparkle" className={`h-3.5 w-3.5 text-spark ${drafting ? 'animate-pulse' : ''}`} />
+              {drafting ? t('Thinking…') : t('Draft with AI')}
+            </Button>
             <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>{t('Cancel')}</Button>
           </div>
         </div>

@@ -3,8 +3,9 @@ import { useSearchParams } from 'react-router-dom'
 import {
   CartesianGrid, ComposedChart, Legend, Line, ReferenceDot, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts'
+import { AiBadge, AiBody, AiNote } from '../components/AiText'
 import DispatchPanel from '../components/DispatchPanel'
-import { Button, Card, Empty, ErrorNote, Loading, Modal, PageHeader, Select, SeverityBadge, Tabs, Textarea, axis, chartTooltip } from '../components/ui'
+import { Button, Card, Empty, ErrorNote, Icon, Loading, Modal, PageHeader, Select, SeverityBadge, Tabs, Textarea, axis, chartTooltip } from '../components/ui'
 import { api, qs } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { ALERT_KIND, KIND, dateTime, inr, num, qty, time } from '../lib/format'
@@ -149,6 +150,7 @@ function AlertDetail({ id, canEdit, onClose, onChanged }) {
             <span className="num ml-auto text-xs text-faint">{dateTime(a.ts)}</span>
           </div>
           <p className="text-sm leading-relaxed">{tr(a.message)}</p>
+          <AiExplain alertId={a.id} />
 
           {a.impact && (
             <div className="grid grid-cols-3 gap-2 text-center">
@@ -202,6 +204,42 @@ function AlertDetail({ id, canEdit, onClose, onChanged }) {
         </div>
       )}
     </Modal>
+  )
+}
+
+// Asks the AI why this alert fired, what to check first and who should act, in the user's language.
+function AiExplain({ alertId }) {
+  const { t, tr, lang } = useT()
+  const [res, setRes] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(null)
+  useEffect(() => { setRes(null); setError(null) }, [alertId, lang])
+
+  const explain = async () => {
+    setBusy(true); setError(null)
+    try { setRes(await api(`/api/ai/alerts/${alertId}/explain?lang=${lang}`, { method: 'POST' })) } catch (e) { setError(e.message) } finally { setBusy(false) }
+  }
+
+  if (!res) {
+    return (
+      <div>
+        <Button size="sm" disabled={busy} onClick={explain}>
+          <Icon name="sparkle" className={`h-3.5 w-3.5 text-spark ${busy ? 'animate-pulse' : ''}`} />
+          {busy ? t('Thinking…') : t('Explain with AI')}
+        </Button>
+        <ErrorNote error={tr(error)} />
+      </div>
+    )
+  }
+  return (
+    <div className="rounded-lg border border-spark/30 bg-spark/5 p-3">
+      <div className="mb-2 flex items-center gap-2">
+        <span className="text-xs font-semibold">{t('What this means')}</span>
+        <span className="ml-auto"><AiBadge ai={res.ai} model={res.model} /></span>
+      </div>
+      <AiBody text={tr(res.text)} />
+      {res.ai && <AiNote />}
+    </div>
   )
 }
 

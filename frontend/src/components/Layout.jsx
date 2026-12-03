@@ -5,6 +5,7 @@ import { useAuth } from '../lib/auth'
 import { ALERT_KIND, dateTime } from '../lib/format'
 import { mark, useT } from '../lib/i18n'
 import { useLive } from '../lib/live'
+import AskPanel from './AskPanel'
 import { LanguagePicker, ThemeSwitch } from './Preferences'
 import { Icon, SeverityBadge } from './ui'
 
@@ -149,7 +150,9 @@ export default function Layout() {
         </div>
       </main>
 
-      <div className="fixed bottom-4 right-4 z-50 flex w-80 flex-col gap-2" aria-live="polite">
+      <AskPanel />
+
+      <div className="fixed bottom-20 right-4 z-50 flex w-80 flex-col gap-2" aria-live="polite">
         {toasts.map(({ id, alert }) => (
           <div key={id} className="slide-in rounded-xl border border-edge bg-panel-2 p-3 shadow-2xl">
             <div className="flex items-center gap-2">

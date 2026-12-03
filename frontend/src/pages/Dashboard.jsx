@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import CarbonCard from '../components/CarbonCard'
+import AiBriefing from '../components/AiBriefing'
 import CoachPanel from '../components/CoachPanel'
 import ScopePicker, { defaultScope, scopeLabel, scopeQuery, useCommunity } from '../components/ScopePicker'
 import {
@@ -76,6 +77,8 @@ export default function Dashboard() {
           sub={open ? t('{critical} critical · {high} high · {medium} medium', { critical: open.critical, high: open.high, medium: open.medium }) : ''}
         />
       </div>
+
+      <div className="mt-4"><AiBriefing scope={scope} /></div>
 
       <div className="mt-4 grid gap-4 lg:grid-cols-3">
         <Card
