@@ -45,6 +45,8 @@ const ICONS = {
   monitor: <><rect x="2" y="3" width="20" height="14" rx="2" /><path d="M8 21h8M12 17v4" /></>,
   globe: <><circle cx="12" cy="12" r="10" /><path d="M2 12h20" /><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" /></>,
   contrast: <><circle cx="12" cy="12" r="9" /><path d="M12 3v18" /><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" /></>,
+  sparkle: <><path d="M12 3.5 13.9 9l5.6 1.9-5.6 1.9L12 18.5l-1.9-5.7-5.6-1.9L10.1 9z" /><path d="M19 3v3.5M20.75 4.75h-3.5" /></>,
+  refresh: <><path d="M21 12a9 9 0 0 1-15.5 6.2L3 15.7" /><path d="M3 12A9 9 0 0 1 18.5 5.8L21 8.3" /><path d="M21 3v5.3h-5.3" /><path d="M3 21v-5.3h5.3" /></>,
   logout: <><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><path d="m16 17 5-5-5-5" /><path d="M21 12H9" /></>,
 }
 
@@ -383,7 +385,9 @@ export function Modal({ open, title, onClose, children, wide }) {
     return () => window.removeEventListener('keydown', onKey)
   }, [open, onClose])
   if (!open) return null
-  return (
+  // Drawn into <body>: the page fade-in leaves a transform on the page, which would otherwise
+  // trap this fixed overlay inside the page area instead of covering the whole window.
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/60 p-4 pt-16" onMouseDown={onClose}>
       <div
         role="dialog"
@@ -398,7 +402,8 @@ export function Modal({ open, title, onClose, children, wide }) {
         </header>
         <div className="p-4">{children}</div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
 
