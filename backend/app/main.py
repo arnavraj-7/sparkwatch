@@ -11,17 +11,19 @@ from .database import SessionLocal, init_db
 from .deps import user_from_token
 from .routers import ai, alerts, auth, coach, community, insights, issues, notify, readings, sim, targets, usage, users
 from .services import notify as notifier
+from .services import simulator
 from .services.realtime import Client, hub
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     """Startup work before the server takes requests: create tables and give the live hub the event loop.
-    Code after `yield` would run at shutdown.
+    Code after `yield` runs at shutdown.
     """
     init_db()
     hub.bind_loop(asyncio.get_running_loop())  # so request worker threads can send live events on this loop
     yield
+    simulator.stop()  # stop the built-in meter simulator if the Live page started it
 
 
 app = FastAPI(title="Spark Watch API", version="1.0.0", lifespan=lifespan)

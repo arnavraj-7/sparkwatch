@@ -1,12 +1,14 @@
-"""Demo controls: the admin asks the simulator to inject a fault; the simulator polls this list."""
+"""Demo controls: start or stop the meter simulator, and ask it to inject a fault (it polls this list)."""
 from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..database import get_db
 from ..deps import admin_only
-from ..models import Meter, SimFault
+from ..models import Meter, SimFault, User
 from ..schemas import SimFaultIn
+from ..services import simulator as runner
 
 router = APIRouter(prefix="/api/sim", tags=["simulator"])
 
@@ -52,3 +54,27 @@ def clear_fault(fault_id: int, db: Session = Depends(get_db), _=Depends(admin_on
         raise HTTPException(404, "Fault not found")
     f.active = False  # the row is kept; the simulator only reads active faults
     db.commit()
+
+
+# ---- run the simulator inside the server ----------------------------------------------------
+
+class SimStart(BaseModel):
+    interval: float = Field(5, ge=1, le=60)  # real seconds per simulated hour
+
+
+@router.get("/status")
+def sim_status(_=Depends(admin_only)):
+    """Admin. Whether the built-in simulator is running, its speed and how far it got."""
+    return runner.status()
+
+
+@router.post("/start")
+def sim_start(body: SimStart, user: User = Depends(admin_only)):
+    """Admin. Start the simulator inside the server (the Live page's Start button)."""
+    return runner.start(user.id, body.interval)
+
+
+@router.post("/stop")
+def sim_stop(_=Depends(admin_only)):
+    """Admin. Stop the built-in simulator after the hour it is sending."""
+    return runner.stop()

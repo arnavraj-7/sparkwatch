@@ -140,6 +140,54 @@ export default function Live() {
   )
 }
 
+const SPEEDS = [2, 5, 10, 30] // real seconds per simulated hour
+
+// Start or stop the meter simulator that runs inside the server (no terminal needed).
+function SimulatorSwitch() {
+  const { t, tr } = useT()
+  const sim = useApi('/api/sim/status')
+  const [speed, setSpeed] = useState('5')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(null)
+  const reload = sim.reload
+  useEffect(() => { const id = setInterval(reload, 4000); return () => clearInterval(id) }, [reload])
+  const s = sim.data
+
+  const toggle = async () => {
+    setBusy(true); setError(null)
+    try {
+      await api(s?.running ? '/api/sim/stop' : '/api/sim/start', { method: 'POST', body: s?.running ? {} : { interval: Number(speed) } })
+      reload()
+    } catch (e) { setError(e.message) } finally { setBusy(false) }
+  }
+
+  return (
+    <div className="mb-4 flex flex-wrap items-center gap-3 border-b border-edge pb-4">
+      <span className={`h-2.5 w-2.5 flex-none rounded-full ${s?.running ? 'animate-pulse bg-good' : 'bg-faint'}`} />
+      <div className="min-w-0 flex-1 text-sm">
+        <div className="font-medium">{s?.running ? t('Simulator running') : t('Simulator stopped')}</div>
+        <div className="text-xs text-faint">
+          {s?.running
+            ? t('One simulated hour every {n} s · {count} hours sent', { n: s.interval, count: num(s.hours_sent) })
+              + (s.last_hour ? ` · ${time(s.last_hour)}` : '')
+            : t('Start it to send one simulated hour of readings for every meter.')}
+        </div>
+      </div>
+      {!s?.running && (
+        <div className="w-36">
+          <Select value={speed} onChange={(e) => setSpeed(e.target.value)} aria-label={t('Speed')}>
+            {SPEEDS.map((n) => <option key={n} value={String(n)}>{t('{n} s per hour', { n })}</option>)}
+          </Select>
+        </div>
+      )}
+      <Button variant={s?.running ? 'secondary' : 'primary'} disabled={busy || !s} onClick={toggle}>
+        <Icon name={s?.running ? 'stop' : 'play'} className="h-4 w-4" />{s?.running ? t('Stop simulator') : t('Start simulator')}
+      </Button>
+      <div className="basis-full"><ErrorNote error={tr(error || s?.last_error)} /></div>
+    </div>
+  )
+}
+
 function DemoControls({ tree }) {
   const { t, tr } = useT()
   const faults = useApi('/api/sim/faults')
@@ -165,6 +213,7 @@ function DemoControls({ tree }) {
 
   return (
     <Card className="mt-4" title={t('Demo controls')} subtitle={t('Ask the running simulator to misbehave, then watch the alerts arrive. Admin only.')}>
+      <SimulatorSwitch />
       <div className="flex flex-wrap items-end gap-2">
         <div className="min-w-72 flex-1">
           <Select value={meterId} onChange={(e) => setMeterId(e.target.value)} aria-label={t('Meter')}>
