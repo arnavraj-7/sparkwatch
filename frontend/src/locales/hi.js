@@ -678,4 +678,6 @@ export default {
   "Stop simulator": "सिम्युलेटर रोकें",
   "Start simulator": "सिम्युलेटर शुरू करें",
   "UPPCL public notice for FY 2026-27, under the UPERC tariff order of 2 July 2026. Category LMV-1: domestic, urban, metered.": "UPPCL की वित्त वर्ष 2026-27 की सार्वजनिक सूचना, UPERC के 2 जुलाई 2026 के टैरिफ आदेश के अंतर्गत। श्रेणी LMV-1: घरेलू, शहरी, मीटर वाला।",
+  "Written just now. A new one every {n} minutes, or press refresh.": "अभी लिखा गया। हर {n} मिनट में नया, या रिफ़्रेश दबाएँ।",
+  "Written {m} min ago. A new one every {n} minutes, or press refresh.": "{m} मिनट पहले लिखा गया। हर {n} मिनट में नया, या रिफ़्रेश दबाएँ।",
 }

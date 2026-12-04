@@ -5,7 +5,7 @@ to services/ai.py to be put into words in the user's language, and falls back to
 when AI is off or fails. Responses carry "ai": true/false so the app can label which one it got.
 """
 import time
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
@@ -26,8 +26,10 @@ from .usage import _resolve_scope, breakdown, summary
 router = APIRouter(prefix="/api/ai", tags=["ai"])
 
 LANG_PATTERN = "^(en|hi|bn|mr|ta|te)$"
-_briefings: dict[tuple, tuple[float, dict]] = {}  # (scope, id, lang, data hour) -> (time made, response)
-BRIEFING_TTL = 900  # a briefing is reused for 15 minutes, so reloading the dashboard costs nothing
+# A briefing is written at most once every 15 minutes per area, language and role. New readings do not
+# start a new one (the simulator adds an hour every few seconds); the refresh button does.
+_briefings: dict[tuple, tuple[float, dict]] = {}  # (scope, id, lang, role) -> (time made, response)
+BRIEFING_TTL = 900  # seconds
 
 
 def _limit(user: User) -> None:
@@ -110,7 +112,8 @@ def briefing(
 ):
     """A short AI summary of how an area is doing and what to do first, in the user's language."""
     scope, scope_id = _resolve_scope(db, user, scope, id)
-    key = (scope, scope_id, lang, U.data_now(db).isoformat())
+    area = {"scope": scope, "id": scope_id, "lang": lang}  # which briefing this is, for the app's own cache
+    key = (scope, scope_id, lang, user.role)  # the prompt is worded for the role, so it is part of the key
     cached = _briefings.get(key)
     if cached and not refresh and time.time() - cached[0] < BRIEFING_TTL:
         return cached[1]
@@ -125,10 +128,11 @@ def briefing(
         ai.data_block("Data for " + snap["area"], snap), max_tokens=700,
     )
     if text:
-        out = {"ai": True, "text": text, "as_of": snap["data_as_of"], "model": ai.model()}
+        out = {"ai": True, "text": text, "as_of": snap["data_as_of"], "model": ai.model(), **area,
+               "written_at": datetime.now(timezone.utc).isoformat(), "update_minutes": BRIEFING_TTL // 60}
         _briefings[key] = (time.time(), out)
         return out
-    return {"ai": False, "text": _briefing_fallback(snap), "as_of": snap["data_as_of"], "model": None}
+    return {"ai": False, "text": _briefing_fallback(snap), "as_of": snap["data_as_of"], "model": None, **area}
 
 
 def _briefing_fallback(snap: dict) -> str:
